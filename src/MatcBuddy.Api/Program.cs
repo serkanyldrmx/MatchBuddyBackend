@@ -196,6 +196,7 @@ namespace MatcBuddy.Api
             builder.Services.AddHostedService<MatchReminderService>();
             // Telefona bildirim (Web Push) + anlık zil sinyali (docs/push-api.md)
             builder.Services.AddSingleton<MatcBuddy.Api.Services.Push.VapidKeys>();
+            builder.Services.AddSingleton<MatcBuddy.Api.Services.Push.MessagePushService>();
             builder.Services.AddHostedService<MatcBuddy.Api.Services.Push.PushDispatchService>();
 
             // Medya hattı (docs/media-api.md): Storage:Provider = Local (varsayılan) | S3
