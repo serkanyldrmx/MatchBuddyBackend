@@ -16,7 +16,11 @@ namespace MatcBuddy.Api.Services.Football
             FootballStandingDto Row(string id, string name)
             {
                 if (!rows.TryGetValue(id, out var r))
-                    rows[id] = r = new FootballStandingDto { ClubId = id, Name = clubs != null && clubs.TryGetValue(id, out var c) ? c.Name : name };
+                {
+                    FootballClub? c = null;
+                    clubs?.TryGetValue(id, out c);
+                    rows[id] = r = new FootballStandingDto { ClubId = id, Name = c?.Name ?? name, Badge = c?.Badge };
+                }
                 return r;
             }
 
@@ -67,6 +71,7 @@ namespace MatcBuddy.Api.Services.Football
             {
                 Id = e.Id, Round = e.Round, Kickoff = e.Kickoff,
                 HomeId = e.HomeId, HomeName = e.HomeName, AwayId = e.AwayId, AwayName = e.AwayName,
+                HomeBadge = e.HomeBadge, AwayBadge = e.AwayBadge,
                 HomeScore = e.HomeScore, AwayScore = e.AwayScore, IsHome = isHome, IsLive = e.IsLive, Result = result,
             };
         }
@@ -76,7 +81,7 @@ namespace MatcBuddy.Api.Services.Football
         {
             var dto = new MyClubDto
             {
-                Club = new FootballClubDto { Id = club.Id, Name = club.Name, Colour1 = club.Colour1, Colour2 = club.Colour2 },
+                Club = new FootballClubDto { Id = club.Id, Name = club.Name, Colour1 = club.Colour1, Colour2 = club.Colour2, Badge = club.Badge },
                 Ready = snapshot.Ready,
                 Season = snapshot.Ready ? snapshot.Season : null,
                 UpdatedAt = snapshot.Ready ? snapshot.UpdatedAt : null,

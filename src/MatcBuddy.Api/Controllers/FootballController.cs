@@ -84,6 +84,6 @@ namespace MatcBuddy.Api.Controllers
             return await MyClub(ct);
         }
 
-        private static FootballClubDto ToDto(FootballClub c) => new() { Id = c.Id, Name = c.Name, Colour1 = c.Colour1, Colour2 = c.Colour2 };
+        private static FootballClubDto ToDto(FootballClub c) => new() { Id = c.Id, Name = c.Name, Colour1 = c.Colour1, Colour2 = c.Colour2, Badge = c.Badge };
     }
 }

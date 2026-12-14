@@ -19,7 +19,8 @@ namespace MatcBuddy.Api.Services.Football
     public sealed record FootballEvent(
         string Id, int Round, string Season, DateTime Kickoff,
         string HomeId, string HomeName, string AwayId, string AwayName,
-        int? HomeScore, int? AwayScore, string? Status)
+        int? HomeScore, int? AwayScore, string? Status,
+        string? HomeBadge = null, string? AwayBadge = null)
     {
         private static readonly HashSet<string> NotPlayed = new(StringComparer.OrdinalIgnoreCase)
         {
@@ -39,7 +40,8 @@ namespace MatcBuddy.Api.Services.Football
         public bool Involves(string clubId) => HomeId == clubId || AwayId == clubId;
     }
 
-    public sealed record FootballClub(string Id, string Name, string? Colour1, string? Colour2);
+    /// <summary>Badge: kulüp logosu adresi (TheSportsDB; "/tiny" ve "/small" ekleriyle küçük boyutlar alınır).</summary>
+    public sealed record FootballClub(string Id, string Name, string? Colour1, string? Colour2, string? Badge = null);
 
     /// <summary>Arka plan eşitlemesinin son hali. Ready değilse henüz hiç veri çekilemedi.</summary>
     public sealed record FootballSnapshot(string Season, IReadOnlyList<FootballEvent> Events,

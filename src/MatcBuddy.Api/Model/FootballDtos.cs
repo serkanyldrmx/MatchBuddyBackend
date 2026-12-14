@@ -6,6 +6,7 @@ namespace MatcBuddy.Api.Model
         public string Name { get; set; } = string.Empty;
         public string? Colour1 { get; set; }
         public string? Colour2 { get; set; }
+        public string? Badge { get; set; }
     }
 
     public class FootballClubsDto
@@ -20,6 +21,7 @@ namespace MatcBuddy.Api.Model
         public int Rank { get; set; }
         public string ClubId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+        public string? Badge { get; set; }
         public int Played { get; set; }
         public int Win { get; set; }
         public int Draw { get; set; }
@@ -40,8 +42,10 @@ namespace MatcBuddy.Api.Model
         public DateTime Kickoff { get; set; }
         public string HomeId { get; set; } = string.Empty;
         public string HomeName { get; set; } = string.Empty;
+        public string? HomeBadge { get; set; }
         public string AwayId { get; set; } = string.Empty;
         public string AwayName { get; set; } = string.Empty;
+        public string? AwayBadge { get; set; }
         public int? HomeScore { get; set; }
         public int? AwayScore { get; set; }
         public bool IsHome { get; set; }

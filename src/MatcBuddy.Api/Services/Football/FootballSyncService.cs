@@ -123,8 +123,8 @@ namespace MatcBuddy.Api.Services.Football
             var clubs = new Dictionary<string, FootballClub>();
             foreach (var e in all.OrderByDescending(e => e.Kickoff))
             {
-                AddClub(clubs, e.HomeId, e.HomeName);
-                AddClub(clubs, e.AwayId, e.AwayName);
+                AddClub(clubs, e.HomeId, e.HomeName, e.HomeBadge);
+                AddClub(clubs, e.AwayId, e.AwayName, e.AwayBadge);
             }
 
             _store.Set(new FootballSnapshot(season, all, clubs, TurkeyClock.Now));
@@ -132,12 +132,21 @@ namespace MatcBuddy.Api.Services.Football
             return true;
         }
 
-        private void AddClub(Dictionary<string, FootballClub> clubs, string id, string name)
+        private void AddClub(Dictionary<string, FootballClub> clubs, string id, string name, string? badge)
         {
-            if (string.IsNullOrEmpty(id) || clubs.ContainsKey(id)) return;
+            if (string.IsNullOrEmpty(id)) return;
+            // Maçlar yeniden eskiye geziliyor: ilk görülen ad güncel; logo eksikse sonraki maçlardan tamamlanır
+            if (clubs.TryGetValue(id, out var existing))
+            {
+                if (existing.Badge == null && badge != null) clubs[id] = existing with { Badge = badge };
+                return;
+            }
             _colours.TryGetValue(id, out var c);
-            clubs[id] = new FootballClub(id, name, c.C1, c.C2);
+            clubs[id] = new FootballClub(id, name, c.C1, c.C2, badge);
         }
+
+        private static string? Badge(string? url) =>
+            url != null && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;
 
         private static bool IsCancelled(FootballEvent e) =>
             e.Status != null && (e.Status.Equals("CANC", StringComparison.OrdinalIgnoreCase) || e.Status.Equals("Cancelled", StringComparison.OrdinalIgnoreCase));
@@ -207,7 +216,8 @@ namespace MatcBuddy.Api.Services.Football
             return new FootballEvent(id, round, Str(e, "strSeason") ?? string.Empty, kickoff.Value,
                 homeId, Str(e, "strHomeTeam") ?? homeId, awayId, Str(e, "strAwayTeam") ?? awayId,
                 Int(Str(e, "intHomeScore")), Int(Str(e, "intAwayScore")),
-                Str(e, "strPostponed") == "yes" ? "PST" : Str(e, "strStatus"));
+                Str(e, "strPostponed") == "yes" ? "PST" : Str(e, "strStatus"),
+                Badge(Str(e, "strHomeTeamBadge")), Badge(Str(e, "strAwayTeamBadge")));
         }
 
         /// <summary>TheSportsDB saatleri UTC'dir; Türkiye saatine çevrilir.</summary>
