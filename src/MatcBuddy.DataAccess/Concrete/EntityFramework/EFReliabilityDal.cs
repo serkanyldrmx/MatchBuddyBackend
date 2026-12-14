@@ -147,6 +147,11 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     && (e.Type == ReliabilityEventType.LateCancel || e.Type == ReliabilityEventType.VeryLateCancel)),
                 NoShows = recent.Count(e => e.ReversedAt == null && e.Type == ReliabilityEventType.NoShow),
             };
+            dto.Verification = ReliabilityCore.Verification(
+                badge,
+                context.Players.AsNoTracking().Where(p => p.PlayerId == playerId).Select(p => p.EmailConfirmed).FirstOrDefault(),
+                dto.NoShows);
+            dto.Verified = dto.Verification.All(s => s.Met);
             if (includeHistory)
             {
                 var rows = context.ReliabilityEvents.AsNoTracking().Where(e => e.PlayerId == playerId)

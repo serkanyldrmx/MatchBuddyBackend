@@ -1,5 +1,6 @@
 using MatcBuddy.Core.Utilities;
 using MatcBuddy.Entities.Entity;
+using MatcBuddy.Entities.DTOs;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatcBuddy.DataAccess.Concrete.EntityFramework
@@ -103,6 +104,23 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 var done = completed.TryGetValue(id, out var c) ? c : 0;
                 return new ReliabilityBadge(score, LevelOf(score, done), done);
             });
+        }
+
+        /// <summary>
+        /// Doğrulanmış oyuncu rozeti koşulları (docs/reliability-api.md): e-posta doğrulanmış (parametreyle kapatılabilir),
+        /// en az N tamamlanmış maç, güvenilirlik puanı eşiğin üstünde ve son 10 maçta gelmeme yok.
+        /// </summary>
+        public static List<VerificationStepDto> Verification(ReliabilityBadge badge, bool emailConfirmed, int recentNoShows)
+        {
+            var minMatches = P.Int(ParameterKeys.Reliability.VerifiedMinMatches);
+            var minScore = P.Int(ParameterKeys.Reliability.VerifiedMinScore);
+            var steps = new List<VerificationStepDto>();
+            if (P.Bool(ParameterKeys.Reliability.VerifiedRequireEmail))
+                steps.Add(new VerificationStepDto { Key = "email", Met = emailConfirmed, Current = emailConfirmed ? 1 : 0, Target = 1 });
+            steps.Add(new VerificationStepDto { Key = "matches", Met = badge.CompletedMatches >= minMatches, Current = badge.CompletedMatches, Target = minMatches });
+            steps.Add(new VerificationStepDto { Key = "score", Met = badge.Score >= minScore, Current = badge.Score, Target = minScore });
+            steps.Add(new VerificationStepDto { Key = "noShow", Met = recentNoShows == 0, Current = recentNoShows, Target = 0 });
+            return steps;
         }
 
         public static ReliabilityBadge Badge(MatcBuddyContext context, int playerId) =>

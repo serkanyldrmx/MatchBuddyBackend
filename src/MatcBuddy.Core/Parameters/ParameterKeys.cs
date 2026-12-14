@@ -118,6 +118,10 @@ namespace MatcBuddy.Core.Parameters
             public const string NewPlayerMatchCount = "reliability.newPlayerMatchCount";
             public const string LevelGood = "reliability.levelGood";
             public const string LevelMedium = "reliability.levelMedium";
+            // Doğrulanmış oyuncu rozeti
+            public const string VerifiedMinMatches = "reliability.verifiedMinMatches";
+            public const string VerifiedMinScore = "reliability.verifiedMinScore";
+            public const string VerifiedRequireEmail = "reliability.verifiedRequireEmail";
             public const string AttendBonus = "reliability.attendBonus";
             public const string LateCancelHours = "reliability.lateCancelHours";
             public const string LateCancelPenalty = "reliability.lateCancelPenalty";

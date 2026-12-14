@@ -49,7 +49,7 @@ Tüm sayılar `SystemParameters` (grup `Reliability`) içindedir; admin panelind
 | GET | `/api/Reliability/LeavePreview?matchId=` | oyuncu | `{ hoursLeft, kind: none\|late\|veryLate, penalty, currentScore, isGoing }` |
 | POST | `/api/Reliability/MarkNoShows` | kurucu/admin | `{ matchId, playerIds[] }` — tam liste, tekrar çağrı günceller. Maç başladıktan sonra, pencere içinde |
 | POST | `/api/Reliability/AcceptExcuse` | kurucu/admin | `{ matchId, playerId }` — bu maçtaki iptal/gelmedi cezaları geri alınır |
-| GET | `/api/Reliability/Player?playerId=` | herkes | `{ score, level, completedMatches, attended, lateCancels, noShows, history? }` (history yalnızca kendisi/admin) |
+| GET | `/api/Reliability/Player?playerId=` | herkes | `{ score, level, completedMatches, attended, lateCancels, noShows, verified, verification[], history? }` (history yalnızca kendisi/admin) |
 | GET | `/api/Reliability/Withdrawals?matchId=` | kurucu/admin | Son dakika çekilenler ve gelmeyenler |
 
 `GET /api/Match/GetMatchDetail` ek alanlar: `participants[].reliability { score, level, completedMatches }`, `participants[].noShow`,
@@ -84,3 +84,17 @@ sonra birlikte oynanan maç sayısı. En fazla `reliability.substituteCandidateL
 | POST | `/api/Invites/CallSubstitutes` | kurucu/admin | `{ matchId, playerIds[] }` → `{ success, message, invited, skipped }`. Kabul: mevcut `POST /api/Invites/Respond` |
 
 Hata kodları: `MATCH_ORGANIZER_ONLY` (403), `INVITE_NO_OPEN_SPOT` (maç dolu), `INVITE_NO_PLAYERS`, `INVITE_BATCH_LIMIT`.
+
+## Doğrulanmış oyuncu rozeti
+
+`GET /api/Reliability/Player` yanıtındaki `verified` tüm koşullar sağlanınca `true` olur; `verification` her koşulu
+`{ key, met, current, target }` olarak verir (arayüz ilerlemeyi gösterir). Koşullar (SystemParameters, grup Reliability):
+
+| key | Koşul | Parametre (varsayılan) |
+|---|---|---|
+| `email` | E-posta doğrulanmış | `reliability.verifiedRequireEmail` (true; false ise koşul listede yer almaz) |
+| `matches` | Tamamlanmış maç sayısı ≥ hedef | `reliability.verifiedMinMatches` (5) |
+| `score` | Güvenilirlik puanı ≥ hedef | `reliability.verifiedMinScore` (90) |
+| `noShow` | Son 10 maçta gelmeme yok | — |
+
+Rozet anlık hesaplanır (saklanmaz); puan düşerse ya da gelmeme işaretlenirse kendiliğinden kalkar.

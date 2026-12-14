@@ -32,6 +32,9 @@ namespace MatcBuddy.Entities.DTOs
         public bool StatsVisible { get; set; }
         public PlayerStatsDto? Stats { get; set; }
         public List<TeamRefDto>? Teams { get; set; }
+        /// <summary>Tuttuğu Süper Lig kulübü (docs/football-api.md); yoksa null.</summary>
+        public string? FavoriteClubId { get; set; }
+        public string? FavoriteClubName { get; set; }
     }
 
     public class FollowResultDto

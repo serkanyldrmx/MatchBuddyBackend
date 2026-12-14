@@ -319,6 +319,8 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 StatsVisible = statsVisible,
                 Stats = null,
                 Teams = teams,
+                FavoriteClubId = player.FavoriteClubId,
+                FavoriteClubName = player.FavoriteClubName,
             });
         }
 

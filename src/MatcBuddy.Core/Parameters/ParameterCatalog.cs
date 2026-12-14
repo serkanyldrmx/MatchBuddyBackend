@@ -151,6 +151,9 @@ namespace MatcBuddy.Core.Parameters
             Int(ParameterKeys.Reliability.NoShowPenalty, 20, GroupReliability, 0, 100, isPublic: true),
             Int(ParameterKeys.Reliability.NoShowMarkWindowHours, 48, GroupReliability, 1, 336, isPublic: true),
             Int(ParameterKeys.Reliability.OrganizerLateCancelPenalty, 10, GroupReliability, 0, 100, isPublic: true),
+            Int(ParameterKeys.Reliability.VerifiedMinMatches, 5, GroupReliability, 1, 100, isPublic: true),
+            Int(ParameterKeys.Reliability.VerifiedMinScore, 90, GroupReliability, 1, 100, isPublic: true),
+            Bool(ParameterKeys.Reliability.VerifiedRequireEmail, true, GroupReliability, isPublic: true),
             Int(ParameterKeys.Reliability.SubstituteCandidateLimit, 30, GroupReliability, 5, 200),
             Int(ParameterKeys.Reliability.SubstituteLookbackDays, 180, GroupReliability, 7, 730),
 

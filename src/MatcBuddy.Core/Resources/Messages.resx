@@ -1849,6 +1849,15 @@
   <data name="PARAMDESC_RELIABILITY_NEWPLAYERMATCHCOUNT" xml:space="preserve">
     <value>Bu sayıdan az maç tamamlayan oyuncu "yeni oyuncu" sayılır; puan sınırına takılmaz.</value>
   </data>
+  <data name="PARAMDESC_RELIABILITY_VERIFIEDMINMATCHES" xml:space="preserve">
+    <value>Doğrulanmış oyuncu rozeti için gereken en az tamamlanmış maç sayısı.</value>
+  </data>
+  <data name="PARAMDESC_RELIABILITY_VERIFIEDMINSCORE" xml:space="preserve">
+    <value>Doğrulanmış oyuncu rozeti için gereken en düşük güvenilirlik puanı.</value>
+  </data>
+  <data name="PARAMDESC_RELIABILITY_VERIFIEDREQUIREEMAIL" xml:space="preserve">
+    <value>Doğrulanmış oyuncu rozeti için e-posta adresinin doğrulanmış olması gereksin mi?</value>
+  </data>
   <data name="PARAMDESC_RELIABILITY_LEVELGOOD" xml:space="preserve">
     <value>Bu puan ve üstü "Güvenilir" (yeşil) rozetidir.</value>
   </data>
