@@ -123,7 +123,7 @@ namespace MatcBuddy.Api.Controllers
                 Size = playerData.Size,
                 Weight = playerData.Weight,
                 UserScore = 0, // Puan kullanıcı tarafından belirlenemez
-                Address = playerData.Address,
+                Address = playerData.Address?.Trim() ?? string.Empty, // isteğe bağlı; sütun boş değer kabul etmez
                 City = CleanCity(playerData.City),
                 FavoriteClubId = FavoriteClub(playerData.FavoriteClubId)?.Id,
                 FavoriteClubName = FavoriteClub(playerData.FavoriteClubId)?.Name,
@@ -231,7 +231,7 @@ namespace MatcBuddy.Api.Controllers
             existingPlayer.PlayerSurname = playerData.PlayerSurname;
             existingPlayer.Size = playerData.Size;
             existingPlayer.Weight = playerData.Weight;
-            existingPlayer.Address = playerData.Address;
+            existingPlayer.Address = playerData.Address?.Trim() ?? string.Empty;
             existingPlayer.City = CleanCity(playerData.City);
             existingPlayer.Age = playerData.Age;
             // E-posta değişirse doğrulama sıfırlanır ve yeni adrese kod gönderilir
