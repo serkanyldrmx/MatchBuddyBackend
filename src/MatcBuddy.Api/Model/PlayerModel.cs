@@ -21,5 +21,7 @@ namespace MatcBuddy.Api.Model
         // Kayıtta zorunlu (KVKK): güncel kullanım koşulları/aydınlatma metni sürümü (legal.termsVersion)
         public string? TermsVersion { get; set; }
         public bool MarketingConsent { get; set; }
+        // Kayıtta isteğe bağlı: tuttuğu Süper Lig kulübü (GET /api/Football/Clubs kimliği). Listede yoksa yok sayılır.
+        public string? FavoriteClubId { get; set; }
     }
 }

@@ -28,15 +28,18 @@ Oyuncu Süper Lig'de tuttuğu gerçek kulübü seçer. Ana sayfada o kulübün s
 
 ## Uçlar (giriş gerekli)
 
-- **`GET /api/Football/Clubs`:** Bu sezon ligde oynayan kulüpleri döndürür: `{ ready, season, clubs: [{ id, name, colour1, colour2 }] }`.
+- **`GET /api/Football/Clubs`** (girişsiz de açık; kayıt ekranında kullanılır): Bu sezon ligde oynayan kulüpleri döndürür: `{ ready, season, clubs: [{ id, name, colour1, colour2 }] }`.
 - **`GET /api/Football/MyClub`:** `{ club, ready, season, updatedAt, standing, last[], next[], table[] }` döndürür.
   - `club: null` ise oyuncu henüz takım seçmemiştir.
   - `last`: son 5 oynanmış maç, yeniden eskiye.
   - `next`: sıradaki en fazla 3 maç.
   - Maç alanları: `kickoff` (Türkiye saati), `isHome`, `isLive`, `result` (`W` / `D` / `L`).
   - `standing.form`: son 5 sonuç, eskiden yeniye.
+- **`GET /api/Football/Club?id=`:** Herhangi bir kulübün özeti, `MyClub` ile aynı biçimde (puan durumunda takıma tıklanınca açılır). Kulüp yoksa `FOOTBALL_CLUB_NOT_FOUND` (404).
 - **`PUT /api/Football/MyClub`:** Gövde `{ clubId }` ile takımı seçer, `clubId: null` takımı kaldırır. Yanıt `MyClub` ile aynıdır. Hatalar:
   - `FOOTBALL_CLUB_NOT_FOUND` (400): kulüp listede yok.
   - `FOOTBALL_NOT_READY` (503): lig verisi henüz yüklenmedi.
+
+Kayıtta da seçilebilir: `POST /api/Players/SavePlayer` gövdesindeki `playerModel.favoriteClubId` isteğe bağlıdır; listede olmayan kimlik yok sayılır.
 
 Seçim `Players.FavoriteClubId` / `FavoriteClubName` sütunlarında tutulur. Hesap silinince temizlenir.

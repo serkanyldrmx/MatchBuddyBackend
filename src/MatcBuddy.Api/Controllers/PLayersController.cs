@@ -30,8 +30,10 @@ namespace MatcBuddy.Api.Controllers
 
         public PLayersController(IPlayerService playerService, IJwtTokenService tokenService, ILogger<PLayersController> logger,
             IMatchParticipationService participationService, ISocialService socialService, IMediaService mediaService,
-            MatcBuddy.Business.Auth.IAuthService auth, AuthSessionIssuer issuer)
+            MatcBuddy.Business.Auth.IAuthService auth, AuthSessionIssuer issuer,
+            MatcBuddy.Api.Services.Football.FootballStore football)
         {
+            _football = football;
             _auth = auth;
             _issuer = issuer;
             _mediaService = mediaService;
@@ -123,6 +125,8 @@ namespace MatcBuddy.Api.Controllers
                 UserScore = 0, // Puan kullanıcı tarafından belirlenemez
                 Address = playerData.Address,
                 City = CleanCity(playerData.City),
+                FavoriteClubId = FavoriteClub(playerData.FavoriteClubId)?.Id,
+                FavoriteClubName = FavoriteClub(playerData.FavoriteClubId)?.Name,
                 Age = playerData.Age,
                 Email = playerData.Email,
                 PhoneNumber = PhoneNumbers.Normalize(playerData.PhoneNumber) ?? string.Empty, // isteğe bağlı (sütun boş metin tutar)
@@ -331,6 +335,12 @@ namespace MatcBuddy.Api.Controllers
         }
 
         /// <summary>İl: boşsa null, en fazla 60 karakter.</summary>
+        private readonly MatcBuddy.Api.Services.Football.FootballStore _football;
+
+        /// <summary>Kayıtta seçilen kulüp; boşsa ya da güncel Süper Lig listesinde yoksa null (alan isteğe bağlı).</summary>
+        private MatcBuddy.Api.Services.Football.FootballClub? FavoriteClub(string? id) =>
+            !string.IsNullOrWhiteSpace(id) && _football.Current.Clubs.TryGetValue(id.Trim(), out var club) ? club : null;
+
         private static string? CleanCity(string? city)
         {
             var c = city?.Trim();

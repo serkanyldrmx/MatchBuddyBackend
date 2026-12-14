@@ -26,6 +26,7 @@ namespace MatcBuddy.Api.Controllers
         }
 
         /// <summary>Seçilebilecek kulüpler (bu sezon Süper Lig'de oynayanlar).</summary>
+        [AllowAnonymous] // kayıt ekranında da seçilebilir
         [HttpGet("Clubs")]
         public ActionResult<FootballClubsDto> Clubs()
         {
@@ -55,6 +56,18 @@ namespace MatcBuddy.Api.Controllers
             var club = s.Clubs.TryGetValue(fav.FavoriteClubId, out var c)
                 ? c
                 : new FootballClub(fav.FavoriteClubId, fav.FavoriteClubName ?? string.Empty, null, null);
+            return FootballStats.ForClub(s, club, TurkeyClock.Now);
+        }
+
+        /// <summary>Herhangi bir kulübün özeti (puan durumundan açılır): son maçlar, fikstür, tablo.</summary>
+        [HttpGet("Club")]
+        public ActionResult<MyClubDto> Club([FromQuery] string? id)
+        {
+            var s = _store.Current;
+            if (!s.Ready) return this.Error(StatusCodes.Status503ServiceUnavailable, ErrorCodes.Football.NotReady,
+                MatcBuddy.Core.Localization.Msg.Get(ErrorCodes.Football.NotReady));
+            if (string.IsNullOrWhiteSpace(id) || !s.Clubs.TryGetValue(id.Trim(), out var club))
+                return this.NotFoundError(ErrorCodes.Football.ClubNotFound);
             return FootballStats.ForClub(s, club, TurkeyClock.Now);
         }
 
