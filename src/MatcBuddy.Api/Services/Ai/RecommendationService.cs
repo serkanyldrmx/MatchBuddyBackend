@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.DataAccess;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,7 @@ namespace MatcBuddy.Api.Services.Ai
         /// </summary>
         public async Task<List<MatchRecommendation>> RecommendMatchesAsync(int playerId, CancellationToken ct)
         {
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var me = await _db.Players.AsNoTracking().Where(p => p.PlayerId == playerId)
                 .Select(p => new { p.PlayerId, p.UserScore }).FirstOrDefaultAsync(ct);
             if (me == null) return new();

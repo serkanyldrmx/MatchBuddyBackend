@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Business.Abstract;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
@@ -52,7 +53,7 @@ namespace MatcBuddy.Business.Concrete
                 return OperationResult<int>.BadRequest(ErrorCodes.Tournament.TeamCountOutOfRange, MinTeams, MaxTeams);
             if (input.StartDate == null)
                 return OperationResult<int>.BadRequest(ErrorCodes.Tournament.StartDateRequired);
-            if (input.StartDate.Value < DateTime.Now)
+            if (input.StartDate.Value < TurkeyClock.Now)
                 return OperationResult<int>.BadRequest(ErrorCodes.Tournament.StartDateInPast);
 
             return _tournamentDal.Create(me, input);
@@ -85,5 +86,21 @@ namespace MatcBuddy.Business.Concrete
 
         public OperationResult<bool> Delete(int me, bool isAdmin, int tournamentId) =>
             _tournamentDal.Delete(me, isAdmin, tournamentId);
+
+        public OperationResult<bool> RespondTeam(int me, bool isAdmin, int tournamentId, int teamId, bool approve) =>
+            _tournamentDal.RespondTeam(me, isAdmin, tournamentId, teamId, approve);
+
+        public OperationResult<bool> ChangeStadium(int me, bool isAdmin, int tournamentId, int? stadiumId) =>
+            _tournamentDal.ChangeStadium(me, isAdmin, tournamentId, stadiumId);
+
+        public List<TournamentStadiumRequestDto> StadiumRequests(int me, int? approval)
+        {
+            if (approval.HasValue && (approval < StadiumApproval.Pending || approval > StadiumApproval.Rejected))
+                return new List<TournamentStadiumRequestDto>();
+            return _tournamentDal.StadiumRequests(me, approval.HasValue ? (byte)approval.Value : null);
+        }
+
+        public OperationResult<bool> RespondStadium(int me, int tournamentId, bool approve, string? reason) =>
+            _tournamentDal.RespondStadium(me, tournamentId, approve, reason);
     }
 }

@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -23,7 +24,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ToList();
             if (venues.Count == 0) return new List<ExternalVenueLeadDto>();
             var ids = venues.Select(v => v.StadiumId).ToList();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             var matches = context.Matchs.AsNoTracking()
                 .Where(m => ids.Contains(m.StadiumId) && m.IsActive != MatchStatus.Rejected)
@@ -106,7 +107,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     IsListed = true,
                     OpeningTime = new TimeOnly(9, 0),
                     ClosingTime = new TimeOnly(0, 0),
-                    CreatedAt = DateTime.Now,
+                    CreatedAt = TurkeyClock.Now,
                 };
                 context.Stadiums.Add(target);
                 context.SaveChanges();

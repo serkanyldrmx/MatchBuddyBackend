@@ -14,7 +14,7 @@ namespace MatcBuddy.DataAccess.Abstract
         // canManage: admin veya kurucu; kurucusu olmayan eski maçlarda admin veya Going oyuncu
         OperationResult<bool> CheckCanManage(int matchId, int playerId, bool isAdmin);
 
-        OperationResult<byte> Join(int matchId, int playerId, byte? side = null, int? slot = null);
+        OperationResult<byte> Join(int matchId, int playerId, byte? side = null, int? slot = null, bool viaInviteLink = false);
         OperationResult<LeaveResultDto> Leave(int matchId, int playerId, string? reasonCode = null, string? note = null);
         OperationResult<bool> Confirm(int matchId, int playerId);
         OperationResult<bool> SetSide(int matchId, int actorPlayerId, bool isAdmin, int targetPlayerId, byte side);
@@ -44,6 +44,8 @@ namespace MatcBuddy.DataAccess.Abstract
 
         // Maçı ilişkili kayıtlarıyla siler (bildirimler dahil; yorum/kadro/davet/aktivite FK cascade)
         bool DeleteMatch(int matchId, int? actorPlayerId = null);
+        /// <summary>Anlaşmalı (işletmesi olan) tesiste oynanmış, reddedilmemiş geçmiş maç mı: silinemez.</summary>
+        bool IsPlayedVenueMatch(int matchId);
 
         // 24 saat içinde başlayacak maçlar için hatırlatma gönderir; gönderilen oyuncu sayısını döner
         int SendDueReminders();

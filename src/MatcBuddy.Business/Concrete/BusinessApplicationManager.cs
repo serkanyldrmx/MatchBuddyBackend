@@ -67,7 +67,7 @@ namespace MatcBuddy.Business.Concrete
                 PitchCount = input.PitchCount,
                 Note = note,
                 Status = BusinessApplicationStatus.New,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             _dal.Add(app);
             NotifyAdmins(app);
@@ -128,7 +128,7 @@ namespace MatcBuddy.Business.Concrete
             if (app == null) return OperationResult<bool>.NotFound(ErrorCodes.BusinessApplication.NotFound);
             app.Status = (byte)input.Status;
             app.AdminNote = note;
-            app.UpdatedAt = DateTime.Now;
+            app.UpdatedAt = TurkeyClock.Now;
             _dal.Update(app);
             return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Common.Updated));
         }

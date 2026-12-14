@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
@@ -52,7 +53,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ToList()
                 .ToDictionary(i => i.InviteeId);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var invited = new List<int>();
             var skipped = 0;
             foreach (var id in requested)
@@ -124,7 +125,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 OpenSpots = match.IsActive == RejectedStatus || IsPast(match) ? 0 : Math.Max(0, OpenSpots(context, match, participants)),
             };
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var lookback = now.AddDays(-P.Int(ParameterKeys.Reliability.SubstituteLookbackDays));
             // Benim oynadığım ya da kurduğum, son dönemdeki geçmiş maçlar
             var myMatchIds = context.Matchs.AsNoTracking()
@@ -207,7 +208,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ToList()
                 .ToDictionary(i => i.InviteeId);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var invited = new List<int>();
             var skipped = 0;
             foreach (var id in requested)
@@ -256,7 +257,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             using var context = new MatcBuddyContext();
             var blocked = SocialGraph.Load(context, me).BlockedEither.ToList();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             var matchRows = (from i in context.MatchInvites.AsNoTracking()
                              join m in context.Matchs.AsNoTracking() on i.MatchId equals m.MatchId
@@ -329,7 +330,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var context = new MatcBuddyContext();
             var blocked = SocialGraph.Load(context, me).BlockedEither.ToList();
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var matchCount = (from i in context.MatchInvites
                               join m in context.Matchs on i.MatchId equals m.MatchId
                               join p in context.Players on i.InviterId equals p.PlayerId
@@ -358,7 +359,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (!accept)
             {
                 invite.Status = InviteStatus.Declined;
-                invite.RespondedAt = DateTime.Now;
+                invite.RespondedAt = TurkeyClock.Now;
                 context.SaveChanges();
                 transaction.Commit();
                 return OperationResult<byte?>.Ok(null, Msg.Get(MessageKeys.Invite.Declined));
@@ -396,7 +397,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             }
 
             invite.Status = InviteStatus.Accepted;
-            invite.RespondedAt = DateTime.Now;
+            invite.RespondedAt = TurkeyClock.Now;
             context.SaveChanges();
             transaction.Commit();
             return OperationResult<byte?>.Ok(status, message);
@@ -413,7 +414,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (invite.Status != InviteStatus.Pending) return OperationResult<byte?>.BadRequest(ErrorCodes.Invite.AlreadyResponded);
 
             invite.Status = accept ? InviteStatus.Accepted : InviteStatus.Declined;
-            invite.RespondedAt = DateTime.Now;
+            invite.RespondedAt = TurkeyClock.Now;
 
             if (accept && !context.PlayerTeam.Any(pt => pt.TeamId == invite.TeamId && pt.PlayerId == me))
             {

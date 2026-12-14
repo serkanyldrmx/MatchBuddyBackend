@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -30,7 +31,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return OperationResult<LeavePreviewDto>.BadRequest(ErrorCodes.Match.NotParticipant);
 
             var isGoing = mine.Status == ParticipantStatus.Going;
-            var penalty = ReliabilityCore.PenaltyFor(match, DateTime.Now);
+            var penalty = ReliabilityCore.PenaltyFor(match, TurkeyClock.Now);
             var score = context.Players.AsNoTracking().Where(p => p.PlayerId == playerId).Select(p => p.ReliabilityScore).FirstOrDefault();
             return OperationResult<LeavePreviewDto>.Ok(new LeavePreviewDto
             {
@@ -55,7 +56,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (!IsOrganizer(match, actorPlayerId, isAdmin)) return OperationResult<int>.Forbidden(ErrorCodes.Match.OrganizerOnly);
             if (!IsPast(match)) return OperationResult<int>.BadRequest(ErrorCodes.Reliability.NoShowNotStarted);
             var window = P.Int(ParameterKeys.Reliability.NoShowMarkWindowHours);
-            if (match.ReliabilitySettledAt != null || match.MatchDate!.Value.AddHours(window) < DateTime.Now)
+            if (match.ReliabilitySettledAt != null || match.MatchDate!.Value.AddHours(window) < TurkeyClock.Now)
                 return OperationResult<int>.BadRequest(ErrorCodes.Reliability.NoShowWindowClosed, window);
 
             var ids = playerIds.Distinct().Where(id => id != actorPlayerId).ToHashSet();
@@ -110,7 +111,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var before = context.Players.Where(p => p.PlayerId == playerId).Select(p => p.ReliabilityScore).First();
             foreach (var e in events)
             {
-                e.ReversedAt = DateTime.Now;
+                e.ReversedAt = TurkeyClock.Now;
                 e.ReversedByPlayerId = actorPlayerId;
             }
             context.SaveChanges();
@@ -146,6 +147,11 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     && (e.Type == ReliabilityEventType.LateCancel || e.Type == ReliabilityEventType.VeryLateCancel)),
                 NoShows = recent.Count(e => e.ReversedAt == null && e.Type == ReliabilityEventType.NoShow),
             };
+            dto.Verification = ReliabilityCore.Verification(
+                badge,
+                context.Players.AsNoTracking().Where(p => p.PlayerId == playerId).Select(p => p.EmailConfirmed).FirstOrDefault(),
+                dto.NoShows);
+            dto.Verified = dto.Verification.All(s => s.Met);
             if (includeHistory)
             {
                 var rows = context.ReliabilityEvents.AsNoTracking().Where(e => e.PlayerId == playerId)

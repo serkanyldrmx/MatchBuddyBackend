@@ -12,6 +12,7 @@ namespace MatcBuddy.Api.Model
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public string? Address { get; set; }
+        public string? City { get; set; }
         public int Size { get; set; }
         public int Weight { get; set; }
         public int Age { get; set; }
@@ -20,5 +21,7 @@ namespace MatcBuddy.Api.Model
         // Kayıtta zorunlu (KVKK): güncel kullanım koşulları/aydınlatma metni sürümü (legal.termsVersion)
         public string? TermsVersion { get; set; }
         public bool MarketingConsent { get; set; }
+        // Kayıtta isteğe bağlı: tuttuğu Süper Lig kulübü (GET /api/Football/Clubs kimliği). Listede yoksa yok sayılır.
+        public string? FavoriteClubId { get; set; }
     }
 }

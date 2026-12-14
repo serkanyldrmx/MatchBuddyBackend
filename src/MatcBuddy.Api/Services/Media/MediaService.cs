@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess;
 using MatcBuddy.Entities.Entity;
@@ -128,7 +129,7 @@ namespace MatcBuddy.Api.Services
             }
             if (!processed.Success) return OperationResult<MediaDto>.BadRequest(processed.Error!);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var prefix = $"{KindFolder(kind)}/{now:yyyy}/{now:MM}/{Guid.NewGuid():N}";
             try
             {
@@ -175,7 +176,7 @@ namespace MatcBuddy.Api.Services
         public OperationResult<MediaDto> Attach(int mediaId, MediaKind expectedKind, int ownerId)
         {
             using var context = new MatcBuddyContext();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             // Koşullu güncelleme: aynı medya iki mesaja eş zamanlı bağlanamaz
             var updated = context.Media
                 .Where(m => m.MediaId == mediaId && m.Status == MediaStatus.Pending && m.Kind == expectedKind && m.OwnerPlayerId == ownerId)
@@ -192,7 +193,7 @@ namespace MatcBuddy.Api.Services
             var media = context.Media.FirstOrDefault(m => m.MediaId == mediaId);
             if (media == null) return;
             media.Status = MediaStatus.Attached;
-            media.AttachedAt = DateTime.Now;
+            media.AttachedAt = TurkeyClock.Now;
             if (newOwnerId.HasValue) media.OwnerPlayerId = newOwnerId;
             context.SaveChanges();
         }
@@ -285,7 +286,7 @@ namespace MatcBuddy.Api.Services
 
         public async Task<int> CleanupPendingAsync(TimeSpan olderThan, CancellationToken ct = default)
         {
-            var threshold = DateTime.Now - olderThan;
+            var threshold = TurkeyClock.Now - olderThan;
             using var context = new MatcBuddyContext();
             var stale = context.Media.Where(m => m.Status == MediaStatus.Pending && m.CreatedAt < threshold)
                 .OrderBy(m => m.MediaId).Take(P.Int(ParameterKeys.Media.CleanupBatchSize)).ToList();
@@ -306,7 +307,7 @@ namespace MatcBuddy.Api.Services
             }
 
             // Opsiyonel: media.deletedPurgeDays (varsayılan 7) günden eski Deleted satırlar kaldırılır (bağlı kayıtlarda kullanılmıyorsa)
-            var deletedThreshold = DateTime.Now.AddDays(-P.Int(ParameterKeys.Media.DeletedPurgeDays));
+            var deletedThreshold = TurkeyClock.Now.AddDays(-P.Int(ParameterKeys.Media.DeletedPurgeDays));
             await context.Media
                 .Where(m => m.Status == MediaStatus.Deleted && m.CreatedAt < deletedThreshold
                             && !context.Players.Any(p => p.ProfileMediaId == m.MediaId)

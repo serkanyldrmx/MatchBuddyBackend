@@ -15,5 +15,9 @@ namespace MatcBuddy.DataAccess.Abstract
         OperationResult<bool> SubmitResult(int me, bool isAdmin, int fixtureId, int homeScore, int awayScore, int? winnerTeamId);
         OperationResult<bool> UpdateFixtureDate(int me, bool isAdmin, int fixtureId, DateTime matchDate);
         OperationResult<bool> Delete(int me, bool isAdmin, int tournamentId);
+        OperationResult<bool> RespondTeam(int me, bool isAdmin, int tournamentId, int teamId, bool approve);
+        OperationResult<bool> ChangeStadium(int me, bool isAdmin, int tournamentId, int? stadiumId);
+        List<TournamentStadiumRequestDto> StadiumRequests(int me, byte? approval);
+        OperationResult<bool> RespondStadium(int me, int tournamentId, bool approve, string? reason);
     }
 }

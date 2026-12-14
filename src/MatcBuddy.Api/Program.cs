@@ -13,6 +13,7 @@ using MatcBuddy.DataAccess.Concrete.EntityFramework;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -185,6 +186,15 @@ namespace MatcBuddy.Api
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("MatcBuddy/1.0");
             });
             builder.Services.AddSingleton<WeatherService>();
+            // Tuttuğum takım: Süper Lig verisi arka planda eşitlenir (docs/football-api.md, TheSportsDB ücretsiz)
+            builder.Services.Configure<MatcBuddy.Api.Services.Football.FootballOptions>(builder.Configuration.GetSection(MatcBuddy.Api.Services.Football.FootballOptions.SectionName));
+            builder.Services.AddHttpClient(MatcBuddy.Api.Services.Football.FootballSyncService.HttpClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(20);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("MatcBuddy/1.0");
+            });
+            builder.Services.AddSingleton<MatcBuddy.Api.Services.Football.FootballStore>();
+            builder.Services.AddHostedService<MatcBuddy.Api.Services.Football.FootballSyncService>();
             builder.Services.AddSingleton<ShareService>();
             // E-posta merkezi: bağlantılar + dakikalık zamanlayıcı (hatırlatma / toplu gönderim)
             builder.Services.AddSingleton<MatcBuddy.Api.Services.EmailLinks>();
@@ -195,6 +205,7 @@ namespace MatcBuddy.Api
             builder.Services.AddHostedService<MatchReminderService>();
             // Telefona bildirim (Web Push) + anlık zil sinyali (docs/push-api.md)
             builder.Services.AddSingleton<MatcBuddy.Api.Services.Push.VapidKeys>();
+            builder.Services.AddSingleton<MatcBuddy.Api.Services.Push.MessagePushService>();
             builder.Services.AddHostedService<MatcBuddy.Api.Services.Push.PushDispatchService>();
 
             // Medya hattı (docs/media-api.md): Storage:Provider = Local (varsayılan) | S3
@@ -319,6 +330,28 @@ namespace MatcBuddy.Api
             });
 
             var app = builder.Build();
+
+            // Bekleyen EF migration'ları açılışta uygulanır (canlıda veritabanına ayrıca bağlanmadan güncelleme).
+            // Development'ta varsayılan kapalı; "Database:AutoMigrate" ile açılıp kapatılabilir.
+            if (builder.Configuration.GetValue("Database:AutoMigrate", !app.Environment.IsDevelopment()))
+            {
+                try
+                {
+                    using var db = new MatcBuddyContext();
+                    var pending = db.Database.GetPendingMigrations().ToList();
+                    if (pending.Count > 0)
+                    {
+                        app.Logger.LogInformation("Veritabanı güncelleniyor: {Migrations}", string.Join(", ", pending));
+                        db.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));
+                        db.Database.Migrate();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    app.Logger.LogCritical(ex, "Veritabanı migration'ları uygulanamadı.");
+                    throw;
+                }
+            }
 
             // Parametreler: statik yardımcılar DI'daki önbellekli servisi kullanır; tanımlar tabloya senkronlanır
             Parameters.Current = app.Services.GetRequiredService<IParameterService>();

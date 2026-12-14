@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using MatcBuddy.Core.Utilities;
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using MatcBuddy.Business.Auth;
@@ -44,11 +45,15 @@ namespace MatcBuddy.Api.Services
                 : string.Join(", ", new[] { s.StadiumName, s.District ?? s.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
         /// <summary>Maçın davet linki (yoksa oluşturur) ve WhatsApp'a hazır metin.</summary>
-        public OperationResult<ShareLinkDto> GetOrCreate(int matchId)
+        public OperationResult<ShareLinkDto> GetOrCreate(int actorPlayerId, bool isAdmin, int matchId)
         {
             using var context = new MatcBuddyContext();
             var match = context.Matchs.FirstOrDefault(m => m.MatchId == matchId);
             if (match == null) return OperationResult<ShareLinkDto>.NotFound(ErrorCodes.Match.NotFound);
+            // Sadece davetle açık maçın linkini (= katılma anahtarı) yalnızca erişimi olan üretebilir/görebilir;
+            // yoksa sıradaki maç id'leriyle link alınıp JoinByCode ile kapalı maça girilebiliyordu.
+            if (!isAdmin && !ParticipationCore.HasClosedMatchAccess(context, match, actorPlayerId))
+                return OperationResult<ShareLinkDto>.NotFound(ErrorCodes.Match.NotFound);
             if (string.IsNullOrEmpty(match.ShareCode))
             {
                 string code;
@@ -83,7 +88,7 @@ namespace MatcBuddy.Api.Services
             if (note != null && note.Length > 300)
                 return OperationResult<List<int>>.FieldError("note", ErrorCodes.Validation.TooLong, "note", 300);
 
-            var link = GetOrCreate(matchId);
+            var link = GetOrCreate(actorPlayerId, isAdmin, matchId);
             if (!link.Success || link.Data == null) return OperationResult<List<int>>.From(link);
 
             using var context = new MatcBuddyContext();
@@ -99,7 +104,7 @@ namespace MatcBuddy.Api.Services
 
             var text = link.Data.Text;
             if (note != null) text = note + "\n\n" + text;
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             foreach (var groupId in allowed)
             {
                 context.GroupMessages.Add(new GroupMessage
@@ -198,7 +203,7 @@ namespace MatcBuddy.Api.Services
                 }).ToList(),
                 HomeTeam = teams.FirstOrDefault(t => t.TeamId == match.HomeTeamId)?.TeamName,
                 AwayTeam = teams.FirstOrDefault(t => t.TeamId == match.AwayTeamId)?.TeamName,
-                IsPast = end < DateTime.Now,
+                IsPast = end < TurkeyClock.Now,
                 IsClosed = match.IsActive == MatchStatus.Rejected,
             };
         }

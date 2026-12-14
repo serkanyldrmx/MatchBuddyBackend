@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.Utilities.Results;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                         IsExternal = true,
                         IsListed = false,
                         CreatedByPlayerId = creatorId,
-                        CreatedAt = DateTime.Now,
+                        CreatedAt = TurkeyClock.Now,
                     };
                     context.Stadiums.Add(stadium);
                 }
@@ -93,8 +94,9 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 AwayTeamId = away?.TeamId,
                 LookingForOpponent = input.LookingForOpponent,
                 MinReliability = input.MinReliability is > 0 and <= 100 ? input.MinReliability : null,
+                Visibility = input.Visibility == MatchVisibility.InviteOnly ? MatchVisibility.InviteOnly : MatchVisibility.Public,
                 CreatedByPlayerId = creatorId,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Matchs.Add(match);
             context.SaveChanges();
@@ -114,7 +116,10 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var match = LockMatch(context, input.MatchId);
             if (match == null) return OperationResult<bool>.NotFound(ErrorCodes.Match.NotFound);
             var stadium = context.Stadiums.FirstOrDefault(s => s.StadiumId == match.StadiumId);
-            if (stadium == null || !stadium.IsExternal) return OperationResult<bool>.BadRequest(ErrorCodes.External.NotExternal);
+            // Harici saha ya da harici kaydı sonradan gerçek tesise bağlanmış (platform dışı, saha seçilmemiş) maç
+            if (stadium == null || (!stadium.IsExternal && match.PitchId.HasValue))
+                return OperationResult<bool>.BadRequest(ErrorCodes.External.NotExternal);
+            var linked = !stadium.IsExternal;
             if (!isAdmin && match.CreatedByPlayerId != actorId) return OperationResult<bool>.Forbidden(ErrorCodes.Match.OrganizerOnly);
             if (match.IsActive == MatchStatus.Rejected || IsPast(match)) return OperationResult<bool>.BadRequest(ErrorCodes.External.MatchClosed);
 
@@ -129,10 +134,14 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 match.ExtrasPrice = price.HasValue ? 0m : null;
                 match.TotalPrice = price;
             }
-            if (input.VenueName != null) stadium.StadiumName = input.VenueName;
-            if (input.Address != null) stadium.Address = input.Address;
-            if (input.Phone != null) stadium.Phone = input.Phone;
-            if (input.Location != null) stadium.Location = input.Location;
+            // Bağlanmış tesisin bilgileri işletmeye/admin'e aittir: oyuncu yalnızca saat, süre ve ücreti değiştirir
+            if (!linked)
+            {
+                if (input.VenueName != null) stadium.StadiumName = input.VenueName;
+                if (input.Address != null) stadium.Address = input.Address;
+                if (input.Phone != null) stadium.Phone = input.Phone;
+                if (input.Location != null) stadium.Location = input.Location;
+            }
 
             // Saat ya da yer değiştiyse kadroya haber ver (yeni saate göre hatırlatma tekrar gönderilsin)
             if (oldDate != match.MatchDate || oldVenue != stadium.StadiumName)

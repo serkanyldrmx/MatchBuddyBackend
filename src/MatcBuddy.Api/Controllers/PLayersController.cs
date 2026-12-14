@@ -30,8 +30,10 @@ namespace MatcBuddy.Api.Controllers
 
         public PLayersController(IPlayerService playerService, IJwtTokenService tokenService, ILogger<PLayersController> logger,
             IMatchParticipationService participationService, ISocialService socialService, IMediaService mediaService,
-            MatcBuddy.Business.Auth.IAuthService auth, AuthSessionIssuer issuer)
+            MatcBuddy.Business.Auth.IAuthService auth, AuthSessionIssuer issuer,
+            MatcBuddy.Api.Services.Football.FootballStore football)
         {
+            _football = football;
             _auth = auth;
             _issuer = issuer;
             _mediaService = mediaService;
@@ -121,7 +123,10 @@ namespace MatcBuddy.Api.Controllers
                 Size = playerData.Size,
                 Weight = playerData.Weight,
                 UserScore = 0, // Puan kullanıcı tarafından belirlenemez
-                Address = playerData.Address,
+                Address = playerData.Address?.Trim() ?? string.Empty, // isteğe bağlı; sütun boş değer kabul etmez
+                City = CleanCity(playerData.City),
+                FavoriteClubId = FavoriteClub(playerData.FavoriteClubId)?.Id,
+                FavoriteClubName = FavoriteClub(playerData.FavoriteClubId)?.Name,
                 Age = playerData.Age,
                 Email = playerData.Email,
                 PhoneNumber = PhoneNumbers.Normalize(playerData.PhoneNumber) ?? string.Empty, // isteğe bağlı (sütun boş metin tutar)
@@ -151,11 +156,38 @@ namespace MatcBuddy.Api.Controllers
                     _auth.SendEmailVerification(player.PlayerId, enforceCooldown: false, AuthSessionIssuer.Client(HttpContext));
                 // Hoş geldin e-postası (e-posta varsa; şablon yönetim panelinden düzenlenir / kapatılır)
                 HttpContext.RequestServices.GetRequiredService<IEmailCenterService>().SendWelcome(player.PlayerId);
-                return Ok(new { result.Success, result.Message, player.ProfilePictureUrl });
+                // Otomatik giriş: /api/Auth/Login ile aynı yanıt (+ mb_rt çerezi). Eski alanlar da korunur.
+                // Oturum açılamazsa kayıt yine başarılıdır; istemci eski akışla giriş sayfasına yönlenir.
+                try
+                {
+                    var session = _issuer.SignIn(HttpContext, player, rememberMe: true);
+                    return Ok(RegisterResponse.From(session, result.Message, player.ProfilePictureUrl));
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Kayıt sonrası otomatik giriş başarısız: oyuncu {PlayerId}", player.PlayerId);
+                    return Ok(new { result.Success, result.Message, player.ProfilePictureUrl });
+                }
             }
             if (avatar != null) await _mediaService.DeleteAsync(avatar.MediaId, CancellationToken.None);
+            // Alan hataları errors sözlüğüyle döner (kayıt formu ilgili alanın altında gösterir); kod ve mesaj aynı kalır
+            var field = RegisterErrorField(result.Code);
+            if (field != null)
+            {
+                return this.Error(StatusCodes.Status400BadRequest, result.Code!, result.Message,
+                    new Dictionary<string, string[]> { [field] = new[] { result.Message } });
+            }
             return this.ToHttp(result);
         }
+
+        /// <summary>Kayıt doğrulama hata kodu → playerModel alan adı (bilinmiyorsa null).</summary>
+        private static string? RegisterErrorField(string? code) => code switch
+        {
+            ErrorCodes.Player.NameInvalid => "playerName",
+            ErrorCodes.Auth.UserNameRequired or ErrorCodes.Auth.UserNameTaken => "userName",
+            ErrorCodes.Auth.PasswordRequired or ErrorCodes.Auth.PasswordTooShort or ErrorCodes.Auth.PasswordTooWeak => "password",
+            _ => null,
+        };
 
         // Profil güncelle: sadece kendi profilini (admin herkesinkini)
         [HttpPost("UpdatePlayer")]
@@ -199,7 +231,8 @@ namespace MatcBuddy.Api.Controllers
             existingPlayer.PlayerSurname = playerData.PlayerSurname;
             existingPlayer.Size = playerData.Size;
             existingPlayer.Weight = playerData.Weight;
-            existingPlayer.Address = playerData.Address;
+            existingPlayer.Address = playerData.Address?.Trim() ?? string.Empty;
+            existingPlayer.City = CleanCity(playerData.City);
             existingPlayer.Age = playerData.Age;
             // E-posta değişirse doğrulama sıfırlanır ve yeni adrese kod gönderilir
             var emailChanged = !string.Equals((existingPlayer.Email ?? string.Empty).Trim(), (playerData.Email ?? string.Empty).Trim(),
@@ -282,6 +315,7 @@ namespace MatcBuddy.Api.Controllers
                 _logger.LogWarning("Başarısız giriş denemesi: {UserName}", loginModel.UserName);
                 return this.UnauthorizedError(ErrorCodes.Auth.InvalidCredentials);
             }
+            if (MatcBuddy.Business.Auth.AuthManager.BanError(result.Data, DateTime.UtcNow) is { } ban) return this.Error(ban);
 
             // ESKİ uç nokta (geriye uyumluluk): /api/Auth/Login ile aynı; access token eski süreyle
             // (auth.legacyAccessTokenMinutes, varsayılan 120 dk), refresh çerezi de yazılır. docs/auth-api.md.
@@ -298,6 +332,20 @@ namespace MatcBuddy.Api.Controllers
                 return Forbid();
             }
             return _playerService.AISortByPlayer(playerId).Data;
+        }
+
+        /// <summary>İl: boşsa null, en fazla 60 karakter.</summary>
+        private readonly MatcBuddy.Api.Services.Football.FootballStore _football;
+
+        /// <summary>Kayıtta seçilen kulüp; boşsa ya da güncel Süper Lig listesinde yoksa null (alan isteğe bağlı).</summary>
+        private MatcBuddy.Api.Services.Football.FootballClub? FavoriteClub(string? id) =>
+            !string.IsNullOrWhiteSpace(id) && _football.Current.Clubs.TryGetValue(id.Trim(), out var club) ? club : null;
+
+        private static string? CleanCity(string? city)
+        {
+            var c = city?.Trim();
+            if (string.IsNullOrEmpty(c)) return null;
+            return c.Length > 60 ? c.Substring(0, 60) : c;
         }
     }
 }

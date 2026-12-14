@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using System.Net;
 using System.Text.Json;
 using MatcBuddy.Api.Hubs;
@@ -92,9 +93,9 @@ namespace MatcBuddy.Api.Services.Push
             try
             {
                 using var context = new MatcBuddyContext();
-                var cutoff = DateTime.Now.AddHours(-1);
+                var cutoff = TurkeyClock.Now.AddHours(-1);
                 await context.PlayerNotification.Where(p => p.PushedAt == null && p.SentAt < cutoff)
-                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.PushedAt, DateTime.Now), stoppingToken);
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.PushedAt, TurkeyClock.Now), stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -135,7 +136,7 @@ namespace MatcBuddy.Api.Services.Push
             // Önce işaretle: gönderim hatası aynı bildirimi tekrar tekrar yollamasın
             var ids = rows.Select(r => r.PlayerNotificationId).ToList();
             await context.PlayerNotification.Where(p => ids.Contains(p.PlayerNotificationId))
-                .ExecuteUpdateAsync(s => s.SetProperty(p => p.PushedAt, DateTime.Now), ct);
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.PushedAt, TurkeyClock.Now), ct);
 
             var playerIds = rows.Select(r => r.PlayerId).Distinct().ToList();
             await _realtime.NotificationAsync(playerIds);
@@ -190,6 +191,7 @@ namespace MatcBuddy.Api.Services.Push
             NotificationType.NewFollower => "/friends",
             NotificationType.TournamentUpdate => "/tournaments",
             NotificationType.ReservationRequest => "/venue/reservations",
+            NotificationType.TournamentStadiumRequest => "/venue/tournaments",
             NotificationType.VenueReview => "/venue/reviews",
             _ when matchId.HasValue => $"/match-details/{matchId.Value}",
             _ => "/NotificationList",
@@ -208,7 +210,7 @@ namespace MatcBuddy.Api.Services.Push
                 context.PushSubscriptions.Add(new PushSubscriptionRow
                 {
                     PlayerId = playerId, Endpoint = endpoint, P256dh = p256dh, Auth = auth,
-                    UserAgent = userAgent, CreatedAt = DateTime.Now,
+                    UserAgent = userAgent, CreatedAt = TurkeyClock.Now,
                 });
             }
             else

@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.Utilities.Results;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -20,7 +21,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public int MarkDirectRead(int me, int otherId)
         {
             using var context = new MatcBuddyContext();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             return context.Messages
                 .Where(m => m.RecipientPlayerId == me && m.SendPlayerId == otherId && m.ReadAt == null)
                 .ExecuteUpdate(s => s.SetProperty(m => m.ReadAt, now));
@@ -31,7 +32,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var context = new MatcBuddyContext();
             var row = context.GroupPlayers.FirstOrDefault(g => g.GroupId == groupId && g.PlayerId == me);
             if (row == null) return OperationResult<bool>.Forbidden(ErrorCodes.Group.NotMember);
-            row.LastReadAt = DateTime.Now;
+            row.LastReadAt = TurkeyClock.Now;
             context.SaveChanges();
             return OperationResult<bool>.Ok(true);
         }
@@ -146,7 +147,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var group = new Group { GroupName = name, CreatedByPlayerId = me };
             context.Groups.Add(group);
             context.SaveChanges();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             context.GroupPlayers.Add(new GroupPlayer { GroupId = group.GroupId, PlayerId = me, LastReadAt = now });
             foreach (var id in ids) context.GroupPlayers.Add(new GroupPlayer { GroupId = group.GroupId, PlayerId = id });
             context.SaveChanges();

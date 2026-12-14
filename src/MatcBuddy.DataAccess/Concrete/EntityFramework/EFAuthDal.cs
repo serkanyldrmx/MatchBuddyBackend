@@ -284,7 +284,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var profile = new
             {
                 p.PlayerId, p.UserName, p.PlayerName, p.PlayerSurname, p.Email, p.EmailConfirmed, p.PhoneNumber, p.PhoneConfirmed,
-                p.Address, p.Age, p.Size, p.Weight, p.UserScore, p.Role, p.ProfilePictureUrl, p.HasPassword,
+                p.Address, p.City, p.Age, p.Size, p.Weight, p.UserScore, p.Role, p.ProfilePictureUrl, p.HasPassword,
                 p.MembershipUntil, p.MembershipSuspended,
             };
             var consent = new { p.TermsVersion, p.TermsAcceptedAt, p.PrivacyAcceptedAt, p.MarketingConsent, p.MarketingConsentAt };

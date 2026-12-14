@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using System.Globalization;
 using System.Text.Json;
 using MatcBuddy.Core.Utilities.Results;
@@ -65,7 +66,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             using var context = new MatcBuddyContext();
             var existing = context.SystemParameters.ToDictionary(p => p.Key, StringComparer.OrdinalIgnoreCase);
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var added = 0;
             foreach (var d in ParameterCatalog.All)
             {
@@ -190,7 +191,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (!valid.Success) return OperationResult<ParameterDto>.From(valid);
 
             var old = p.Value;
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             if (old != valid.Data)
             {
                 p.Value = valid.Data;

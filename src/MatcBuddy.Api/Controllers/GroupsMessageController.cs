@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Api.Security;
 using MatcBuddy.Api.Services;
 using MatcBuddy.Business.Abstract;
@@ -32,7 +33,8 @@ namespace MatcBuddy.Api.Controllers
             User.IsAdmin() || _groupPlayerService.IsPlayerInGroup(groupId, User.GetPlayerId());
 
         [HttpPost("SaveGroupMessage")]
-        public IActionResult SaveGroupMessage(GroupMessageModel groupMessageModel, [FromServices] MatcBuddy.Api.Hubs.RealtimeNotifier realtime)
+        public IActionResult SaveGroupMessage(GroupMessageModel groupMessageModel, [FromServices] MatcBuddy.Api.Hubs.RealtimeNotifier realtime,
+            [FromServices] MatcBuddy.Api.Services.Push.MessagePushService push)
         {
             // Metin ya da fotoğraf (mediaId) dolu olmalı
             if (string.IsNullOrWhiteSpace(groupMessageModel.MatchMessage) && groupMessageModel.MediaId == null)
@@ -69,7 +71,7 @@ namespace MatcBuddy.Api.Controllers
             {
                 GroupId = groupMessageModel.GroupId,
                 MatchMessage = groupMessageModel.MatchMessage?.Trim() ?? string.Empty,
-                SendingDate = DateTime.Now,
+                SendingDate = TurkeyClock.Now,
                 SendPlayerId = User.GetPlayerId(), // Gönderen her zaman token sahibidir
                 Status = groupMessageModel.Status,
                 MediaId = groupMessageModel.MediaId,
@@ -81,6 +83,8 @@ namespace MatcBuddy.Api.Controllers
             if (result.Success)
             {
                 _ = realtime.GroupMessageAsync(groupMessageModel.GroupId, User.GetPlayerId());
+                // Telefona bildirim (uygulama kapalıyken de)
+                _ = push.GroupAsync(groupMessageModel.GroupId, User.GetPlayerId(), groupMessage.MatchMessage, imageUrl != null);
                 return Ok(result);
             }
             return this.ToHttp(result);

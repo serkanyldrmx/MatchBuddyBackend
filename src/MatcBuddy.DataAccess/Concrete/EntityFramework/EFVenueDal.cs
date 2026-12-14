@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using MatcBuddy.Core.Utilities;
+using System.Globalization;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
@@ -102,7 +103,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var ids = stadiums.Select(s => s.StadiumId).ToList();
             var pitches = context.Pitches.AsNoTracking().Where(p => ids.Contains(p.StadiumId) && p.IsActive).ToList();
             var rules = context.PriceRules.AsNoTracking().Where(r => ids.Contains(r.StadiumId)).ToList();
-            var today = DateTime.Today;
+            var today = TurkeyClock.Today;
             var campaigns = context.Campaigns.AsNoTracking().Where(x => ids.Contains(x.StadiumId) && x.IsActive && x.EndDate >= today).ToList();
             var hours = context.OpeningHours.AsNoTracking().Where(h => ids.Contains(h.StadiumId)).ToList();
             var covers = VenueRules.CoverUrls(context, ids);
@@ -115,7 +116,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var pitchIds = pitches.Select(p => p.PitchId).ToList();
             var busy = VenueRules.BusyMatches(context, pitchIds, day, day.AddDays(2));
             var blocks = VenueRules.Blocks(context, pitchIds, day, day.AddDays(2));
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             return stadiums
                 .Select(s =>
@@ -170,14 +171,14 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var owner = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == me);
             dto.IsListed = s!.IsListed;
             dto.IsVisible = VenueRules.IsVisible(context, s.StadiumId);
-            dto.Missing = VenueRules.Missing(s, owner, dto.Photos.Count > 0, dto.Pitches.Any(p => p.IsActive), DateTime.Now);
+            dto.Missing = VenueRules.Missing(s, owner, dto.Photos.Count > 0, dto.Pitches.Any(p => p.IsActive), TurkeyClock.Now);
             return OperationResult<OwnerVenueDetailDto>.Ok(dto);
         }
 
         private static T BuildDetail<T>(MatcBuddyContext context, Stadium s, bool ownerView) where T : VenueDetailDto, new()
         {
             var stadiumId = s.StadiumId;
-            var today = DateTime.Today;
+            var today = TurkeyClock.Today;
             var allPitches = context.Pitches.AsNoTracking().Where(p => p.StadiumId == stadiumId)
                 .OrderBy(p => p.Name).ThenBy(p => p.PitchId).ToList();
             var photos = context.StadiumPhotos.AsNoTracking().Where(p => p.StadiumId == stadiumId)
@@ -203,7 +204,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var busy = VenueRules.BusyMatches(context, pitches.Select(p => p.PitchId).ToList(), today, today.AddDays(2));
             var blocks = VenueRules.Blocks(context, pitches.Select(p => p.PitchId).ToList(), today, today.AddDays(2));
             var slots = VenuePricing.DaySlots(today, week);
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             return new T
             {
@@ -223,7 +224,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 FreeSlotsToday = pitches.Sum(p => slots.Count(sl => SlotStatus(sl.Start, sl.End, p.PitchId, busy, blocks, now) == "free")),
                 Description = s.Description,
                 Phone = s.Phone,
-                CancellationPolicy = s.CancellationPolicy,
+                CancellationPolicy = VenueRules.CancellationPolicyText(context, s),
                 Photos = photos.Select(p => new VenuePhotoDto { PhotoId = p.PhotoId, Url = p.Url, IsCover = p.IsCover, SortOrder = p.SortOrder }).ToList(),
                 Pitches = (ownerView ? allPitches : pitches).Select(ToDto).ToList(),
                 OpeningHours = VenueRules.ToDtos(week),
@@ -275,7 +276,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var busy = VenueRules.BusyMatches(context, pitchIds, day, day.AddDays(2));
             var blocks = VenueRules.Blocks(context, pitchIds, day, day.AddDays(2));
             var slots = VenuePricing.DaySlots(day, pricing.Week);
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             return OperationResult<AvailabilityDto>.Ok(new AvailabilityDto
             {
@@ -345,7 +346,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.ReviewNotVenueMatch);
             if (match.IsActive == MatchStatus.Rejected)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.ReviewMatchRejected);
-            if (!match.MatchDate.HasValue || match.MatchDate.Value.AddMinutes(match.DurationMinutes) > DateTime.Now)
+            if (!match.MatchDate.HasValue || match.MatchDate.Value.AddMinutes(match.DurationMinutes) > TurkeyClock.Now)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.ReviewMatchNotPlayed);
             var going = context.MatchParticipants.Any(p => p.MatchId == matchId && p.PlayerId == me && p.Status == ParticipantStatus.Going);
             if (!going)
@@ -362,7 +363,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     MatchId = matchId,
                     Rating = rating,
                     Comment = comment,
-                    CreatedAt = DateTime.Now,
+                    CreatedAt = TurkeyClock.Now,
                 });
             }
             else
@@ -406,68 +407,64 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
              select p.PlayerId).ToList().Distinct().ToList();
 
         /// <summary>
-        /// Takım kadrosu kuralı (docs/venues-api.md "Ek paket" §5): takımın tüm üyeleri doğrudan maça eklenir
-        /// (Going, verilen taraf, Confirmed = false). Taraf kapasitesi (ceil(UserCount / 2)) ya da toplam kapasite
-        /// doluysa fazlası Waitlist olur (JoinedAt = ekleme sırası). Zaten Going/Waitlist olanlar atlanır; "gelemiyor"
-        /// kaydı yeniden kullanılır. Engelleme kontrolü yapılmaz (takım üyeliği önceliklidir). MatchInvite oluşturulmaz,
-        /// takım arkadaşları için JoinedMatch aktivitesi yazılmaz. Eklenen her üyeye (actor hariç) MatchJoin bildirimi
-        /// (NotifyMatchUpdates tercihi) gider. SaveChanges çağırmaz. Eklenen (Going) ve yedeğe alınan id'leri döner.
+        /// Takım kadrosu kuralı (docs/venues-api.md "Ek paket" §5): takım üyeleri maça rızaları olmadan yazılmaz.
+        /// İşlemi yapan (actor) dışındaki üyelere, takımın tarafını taşıyan bir maç daveti (MatchInvite.Side) gider;
+        /// kabul eden oyuncu o tarafa normal katılım kurallarıyla (kapasite doluysa yedek) yerleşir.
+        /// Zaten Going/Waitlist olanlar ve bekleyen daveti olanlar atlanır; reddedilmiş/eski davet yeniden açılır.
+        /// Davet edilenlere MatchInvite bildirimi gider. SaveChanges çağırmaz. Davet edilen id'leri döner.
         /// </summary>
-        private static (List<int> Going, List<int> Waitlisted) AddTeamToSquad(MatcBuddyContext context, Match match, int actorId, Player? actor, int teamId, byte side)
+        private static List<int> InviteTeamToSquad(MatcBuddyContext context, Match match, int actorId, Player? actor, int teamId, byte side)
         {
-            var going = new List<int>();
-            var waitlisted = new List<int>();
-            var memberIds = TeamMemberIds(context, teamId);
-            if (memberIds.Count == 0) return (going, waitlisted);
+            var invited = new List<int>();
+            var memberIds = TeamMemberIds(context, teamId).Where(id => id != actorId).ToList();
+            if (memberIds.Count == 0) return invited;
 
-            // Veritabanındaki kayıtlar + bu context'te henüz kaydedilmemiş (kurucu gibi) kayıtlar
-            context.MatchParticipants.Where(p => p.MatchId == match.MatchId).Load();
-            var participants = context.MatchParticipants.Local.Where(p => p.MatchId == match.MatchId).ToList();
-            var sideCapacity = SideCapacity(match);
-            // Misafirler kadroya (toplam ve taraf) sayılır
-            var guests = LoadGuests(context, match.MatchId);
-            var now = DateTime.Now;
-            var order = 0;
+            var active = context.MatchParticipants.AsNoTracking()
+                .Where(p => p.MatchId == match.MatchId && memberIds.Contains(p.PlayerId)
+                            && (p.Status == ParticipantStatus.Going || p.Status == ParticipantStatus.Waitlist))
+                .Select(p => p.PlayerId)
+                .ToHashSet();
+            var existing = context.MatchInvites
+                .Where(i => i.MatchId == match.MatchId && memberIds.Contains(i.InviteeId))
+                .ToList()
+                .ToDictionary(i => i.InviteeId);
+            var now = TurkeyClock.Now;
 
             foreach (var id in memberIds)
             {
-                var row = participants.FirstOrDefault(p => p.PlayerId == id);
-                if (row != null && (row.Status == ParticipantStatus.Going || row.Status == ParticipantStatus.Waitlist)) continue;
-
-                var goingRows = participants.Where(p => p.Status == ParticipantStatus.Going).ToList();
-                var canGo = goingRows.Count + guests.Count < match.UserCount && SideCount(goingRows, guests, side) < sideCapacity;
+                if (active.Contains(id)) continue;
+                existing.TryGetValue(id, out var row);
+                if (row?.Status == InviteStatus.Pending)
+                {
+                    row.Side = side;
+                    continue;
+                }
                 if (row == null)
                 {
-                    row = new MatchParticipant { MatchId = match.MatchId, PlayerId = id };
-                    context.MatchParticipants.Add(row);
-                    participants.Add(row);
+                    context.MatchInvites.Add(new MatchInvite
+                    {
+                        MatchId = match.MatchId, InviterId = actorId, InviteeId = id,
+                        Status = InviteStatus.Pending, CreatedAt = now, Side = side,
+                    });
                 }
-                row.Status = canGo ? ParticipantStatus.Going : ParticipantStatus.Waitlist;
-                row.Side = canGo ? side : null;
-                row.Confirmed = false;
-                row.JoinedAt = now.AddMilliseconds(order++);
-                row.ReminderSentAt = null;
-                row.Goals = 0;
-                row.Assists = 0;
-                (canGo ? going : waitlisted).Add(id);
+                else
+                {
+                    row.InviterId = actorId;
+                    row.Status = InviteStatus.Pending;
+                    row.CreatedAt = now;
+                    row.RespondedAt = null;
+                    row.Side = side;
+                }
+                invited.Add(id);
             }
 
-            var name = DisplayName(actor);
-            var goingRecipients = going.Where(id => id != actorId).ToList();
-            if (goingRecipients.Count > 0)
+            if (invited.Count > 0)
             {
-                AddNotification(context, NotificationType.MatchJoin,
-                    Msg.GetDefault(MessageKeys.Reservation.NotifTeamSquadAdded, name, match.MatchName),
-                    match.MatchId, goingRecipients);
+                AddNotification(context, NotificationType.MatchInvite,
+                    Msg.GetDefault(MessageKeys.Reservation.NotifTeamSquadAdded, DisplayName(actor), match.MatchName),
+                    match.MatchId, invited);
             }
-            var waitRecipients = waitlisted.Where(id => id != actorId).ToList();
-            if (waitRecipients.Count > 0)
-            {
-                AddNotification(context, NotificationType.MatchJoin,
-                    Msg.GetDefault(MessageKeys.Reservation.NotifTeamSquadWaitlisted, name, match.MatchName),
-                    match.MatchId, waitRecipients);
-            }
-            return (going, waitlisted);
+            return invited;
         }
 
         /// <summary>
@@ -501,7 +498,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
         /// <summary>
         /// Yeni maç kaydedildikten sonra: kurucu Going (ev sahibi, onaylı), "maç kurdu" aktivitesi, seçilen takımlar
-        /// MatchTeam'e ve üyeleri doğrudan kadroya (ev sahibi Side 1, rakip Side 2). SaveChanges çağırmaz.
+        /// MatchTeam'e; üyelerine taraf bilgili maç daveti (ev sahibi Side 1, rakip Side 2). SaveChanges çağırmaz.
         /// </summary>
         private static void AddCreatorAndTeams(MatcBuddyContext context, Match match, Player creator, Team? home, Team? away)
         {
@@ -513,19 +510,21 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Status = ParticipantStatus.Going,
                 Side = ParticipantSide.Home,
                 Confirmed = true,
-                JoinedAt = DateTime.Now,
+                JoinedAt = TurkeyClock.Now,
             });
-            AddActivity(context, ActivityType.MatchCreated, creatorId, matchId: match.MatchId);
+            // Sadece davetle açık maç takipçilerin akışına "maç kurdu" olarak düşmez
+            if (match.Visibility != MatchVisibility.InviteOnly)
+                AddActivity(context, ActivityType.MatchCreated, creatorId, matchId: match.MatchId);
 
             if (home != null)
             {
                 context.MatchTeam.Add(new MatchTeam { MatchId = match.MatchId, TeamId = home.TeamId });
-                AddTeamToSquad(context, match, creatorId, creator, home.TeamId, ParticipantSide.Home);
+                InviteTeamToSquad(context, match, creatorId, creator, home.TeamId, ParticipantSide.Home);
             }
             if (away != null)
             {
                 context.MatchTeam.Add(new MatchTeam { MatchId = match.MatchId, TeamId = away.TeamId });
-                AddTeamToSquad(context, match, creatorId, creator, away.TeamId, ParticipantSide.Away);
+                InviteTeamToSquad(context, match, creatorId, creator, away.TeamId, ParticipantSide.Away);
             }
         }
 
@@ -590,8 +589,9 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 AwayTeamId = away?.TeamId,
                 LookingForOpponent = input.LookingForOpponent,
                 MinReliability = input.MinReliability is > 0 and <= 100 ? input.MinReliability : null,
+                Visibility = input.Visibility == MatchVisibility.InviteOnly ? MatchVisibility.InviteOnly : MatchVisibility.Public,
                 CreatedByPlayerId = creatorId,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Matchs.Add(match);
             context.SaveChanges();
@@ -673,8 +673,8 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 // daha az kişili tarafa koyar: taraf kapasitesi aşılmasın diye burada zorlanmaz.
             }
 
-            // Takımın diğer üyeleri doğrudan kadroya (Side 2); kadroda olanlar atlanır
-            AddTeamToSquad(context, match, me, player, teamId, ParticipantSide.Away);
+            // Takımın diğer üyelerine Deplasman tarafı için maç daveti; kabul edenler kadroya girer
+            InviteTeamToSquad(context, match, me, player, teamId, ParticipantSide.Away);
             if (match.CreatedByPlayerId.HasValue && match.CreatedByPlayerId.Value != me)
             {
                 AddNotification(context, NotificationType.MatchJoin,
@@ -705,12 +705,15 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 if (stadium == null || stadium.OwnerPlayerId != ownerId.Value)
                     return OperationResult<bool>.Forbidden(VenueRules.NotYourVenue);
                 var owner = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == ownerId.Value);
-                if (!VenueRules.MembershipActive(owner, DateTime.Now))
+                if (!VenueRules.MembershipActive(owner, TurkeyClock.Now))
                     return OperationResult<bool>.Forbidden(VenueRules.MembershipInactive);
                 if (match.IsActive != MatchStatus.Pending)
                     return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.NotPending);
                 if (status == MatchStatus.Pending)
                     return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.InvalidStatus);
+                // Saati geçmiş talep onaylanamaz (bekleyen talepler zaten arka planda düşer: ExpirePendingReservations)
+                if (status == MatchStatus.Approved && (match.MatchDate == null || match.MatchDate.Value <= TurkeyClock.Now))
+                    return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.StartPassed);
             }
             else if (match.IsActive == MatchStatus.Rejected && status != MatchStatus.Rejected && match.PitchId.HasValue && match.MatchDate.HasValue)
             {
@@ -729,28 +732,38 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var previous = match.IsActive;
             match.IsActive = status;
             match.RejectReason = status == MatchStatus.Rejected ? reason : null;
+            if (status != MatchStatus.Rejected) match.CancelledAt = null;
             if (previous != status) MatchSeriesService.OnStatusChanged(context, match, status);
 
             if (previous != status && status != MatchStatus.Pending)
-            {
-                var recipients = context.MatchParticipants
-                    .Where(p => p.MatchId == matchId && p.Status == ParticipantStatus.Going)
-                    .Select(p => p.PlayerId).ToList();
-                if (match.CreatedByPlayerId.HasValue) recipients.Add(match.CreatedByPlayerId.Value);
-                var place = stadium?.StadiumName ?? Msg.GetDefault(MessageKeys.Reservation.LabelVenueFallback);
-                var text = status == MatchStatus.Approved
-                    ? Msg.GetDefault(MessageKeys.Reservation.NotifApproved, match.MatchName, match.MatchDate, place)
-                    : reason != null
-                        ? Msg.GetDefault(MessageKeys.Reservation.NotifRejectedWithReason, match.MatchName, match.MatchDate, place, reason)
-                        : Msg.GetDefault(MessageKeys.Reservation.NotifRejected, match.MatchName, match.MatchDate, place);
-                AddNotification(context, status == MatchStatus.Approved ? NotificationType.MatchApproval : NotificationType.MatchRejection,
-                    text, matchId, recipients);
-            }
+                NotifyReservationStatus(context, match, stadium, status, reason);
 
             context.SaveChanges();
             transaction.Commit();
             return OperationResult<bool>.Ok(true, Msg.Get(status == MatchStatus.Approved ? MessageKeys.Reservation.Approved
                 : status == MatchStatus.Rejected ? MessageKeys.Reservation.Rejected : MessageKeys.Reservation.SetPending));
+        }
+
+        /// <summary>
+        /// Onay / red / iptal bildirimi: kurucu + Going (+ includeWaitlist ise yedekler). text verilmezse onay/red metni.
+        /// SaveChanges çağırmaz.
+        /// </summary>
+        private static void NotifyReservationStatus(MatcBuddyContext context, Match match, Stadium? stadium, byte status, string? reason,
+            string? text = null, bool includeWaitlist = false)
+        {
+            var recipients = context.MatchParticipants
+                .Where(p => p.MatchId == match.MatchId
+                            && (p.Status == ParticipantStatus.Going || (includeWaitlist && p.Status == ParticipantStatus.Waitlist)))
+                .Select(p => p.PlayerId).ToList();
+            if (match.CreatedByPlayerId.HasValue) recipients.Add(match.CreatedByPlayerId.Value);
+            var place = stadium?.StadiumName ?? Msg.GetDefault(MessageKeys.Reservation.LabelVenueFallback);
+            text ??= status == MatchStatus.Approved
+                ? Msg.GetDefault(MessageKeys.Reservation.NotifApproved, match.MatchName, match.MatchDate, place)
+                : reason != null
+                    ? Msg.GetDefault(MessageKeys.Reservation.NotifRejectedWithReason, match.MatchName, match.MatchDate, place, reason)
+                    : Msg.GetDefault(MessageKeys.Reservation.NotifRejected, match.MatchName, match.MatchDate, place);
+            AddNotification(context, status == MatchStatus.Approved ? NotificationType.MatchApproval : NotificationType.MatchRejection,
+                text, match.MatchId, recipients);
         }
     }
 }

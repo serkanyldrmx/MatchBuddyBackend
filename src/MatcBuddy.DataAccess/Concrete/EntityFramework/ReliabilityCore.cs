@@ -1,4 +1,6 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Entities.Entity;
+using MatcBuddy.Entities.DTOs;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatcBuddy.DataAccess.Concrete.EntityFramework
@@ -40,7 +42,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Delta = delta,
                 ReasonCode = reasonCode,
                 Note = note,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.ReliabilityEvents.Add(e);
             return e;
@@ -104,6 +106,23 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             });
         }
 
+        /// <summary>
+        /// Doğrulanmış oyuncu rozeti koşulları (docs/reliability-api.md): e-posta doğrulanmış (parametreyle kapatılabilir),
+        /// en az N tamamlanmış maç, güvenilirlik puanı eşiğin üstünde ve son 10 maçta gelmeme yok.
+        /// </summary>
+        public static List<VerificationStepDto> Verification(ReliabilityBadge badge, bool emailConfirmed, int recentNoShows)
+        {
+            var minMatches = P.Int(ParameterKeys.Reliability.VerifiedMinMatches);
+            var minScore = P.Int(ParameterKeys.Reliability.VerifiedMinScore);
+            var steps = new List<VerificationStepDto>();
+            if (P.Bool(ParameterKeys.Reliability.VerifiedRequireEmail))
+                steps.Add(new VerificationStepDto { Key = "email", Met = emailConfirmed, Current = emailConfirmed ? 1 : 0, Target = 1 });
+            steps.Add(new VerificationStepDto { Key = "matches", Met = badge.CompletedMatches >= minMatches, Current = badge.CompletedMatches, Target = minMatches });
+            steps.Add(new VerificationStepDto { Key = "score", Met = badge.Score >= minScore, Current = badge.Score, Target = minScore });
+            steps.Add(new VerificationStepDto { Key = "noShow", Met = recentNoShows == 0, Current = recentNoShows, Target = 0 });
+            return steps;
+        }
+
         public static ReliabilityBadge Badge(MatcBuddyContext context, int playerId) =>
             Badges(context, new[] { playerId })[playerId];
 
@@ -115,7 +134,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             var window = P.Int(ParameterKeys.Reliability.NoShowMarkWindowHours);
             var bonus = P.Int(ParameterKeys.Reliability.AttendBonus);
-            var cutoff = DateTime.Now.AddHours(-window);
+            var cutoff = TurkeyClock.Now.AddHours(-window);
 
             var matches = context.Matchs
                 .Where(m => m.ReliabilitySettledAt == null && m.IsActive != ParticipationCore.RejectedStatus
@@ -144,7 +163,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     e.CreatedAt = m.MatchDate!.Value.AddMinutes(Math.Max(m.DurationMinutes, 0));
                     touched.Add(p.PlayerId);
                 }
-                m.ReliabilitySettledAt = DateTime.Now;
+                m.ReliabilitySettledAt = TurkeyClock.Now;
             }
             context.SaveChanges();
             foreach (var id in touched) Recompute(context, id);

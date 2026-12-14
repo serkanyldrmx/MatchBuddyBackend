@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,9 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
     /// Haftalık sabit maç (docs/venue-growth-api.md). Kurucu maçı "her hafta" diye kurar; seri her zaman en fazla
     /// SeriesLeadDays (7) gün ilerisini açık tutar: sıradaki hafta yaklaşınca aynı saha/saat için yeni maç oluşturulur,
     /// önceki haftanın oyuncularına "bu hafta da geliyor musun?" daveti gider. İşletme serinin bir maçını onayladıktan
-    /// sonra yeni haftalar otomatik onaylı açılır. Saat doluysa o hafta atlanır, kurucuya haber verilir.
+    /// sonra yeni haftalar otomatik onaylı açılır. Henüz oluşturulmamış ileri haftalar VenueRules.SeriesBusy ile
+    /// başka rezervasyonlara kapalıdır. Saat yine de kapalıysa (ör. bakım bloğu) o hafta atlanır; kurucuya ve
+    /// işletmeye haber verilir.
     /// </summary>
     public static class MatchSeriesService
     {
@@ -24,7 +27,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 NextDate = first.MatchDate!.Value.AddDays(7),
                 IsActive = true,
                 Approved = false,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.MatchSeries.Add(series);
             context.SaveChanges();
@@ -41,7 +44,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             else if (status == MatchStatus.Rejected && !series.Approved)
             {
                 series.IsActive = false;
-                series.StoppedAt = DateTime.Now;
+                series.StoppedAt = TurkeyClock.Now;
             }
         }
 
@@ -68,7 +71,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (!isAdmin && series.CreatedByPlayerId != actorId && ownerId != actorId)
                 return OperationResult<bool>.Forbidden(ErrorCodes.Match.OrganizerOnly);
             series.IsActive = false;
-            series.StoppedAt = DateTime.Now;
+            series.StoppedAt = TurkeyClock.Now;
             context.SaveChanges();
             return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Growth.RepeatStopped));
         }
@@ -76,7 +79,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         /// <summary>Vadesi gelen haftaları oluşturur (arka plan, MatchReminderService). Döner: oluşturulan maç sayısı.</summary>
         public static int Run()
         {
-            var lead = DateTime.Now.AddDays(P.Int(ParameterKeys.Venue.SeriesLeadDays));
+            var lead = TurkeyClock.Now.AddDays(P.Int(ParameterKeys.Venue.SeriesLeadDays));
             List<int> due;
             using (var context = new MatcBuddyContext())
             {
@@ -111,13 +114,22 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .OrderByDescending(m => m.MatchDate).FirstOrDefault();
             var start = series.NextDate;
             series.NextDate = start.AddDays(7);
-            if (template == null || start < DateTime.Now)
+            if (template == null)
             {
-                if (template == null)
-                {
-                    series.IsActive = false;
-                    series.StoppedAt = DateTime.Now;
-                }
+                series.IsActive = false;
+                series.StoppedAt = TurkeyClock.Now;
+                context.SaveChanges();
+                transaction.Commit();
+                return false;
+            }
+            if (start < TurkeyClock.Now)
+            {
+                // Arka plan servisi zamanında çalışamadı: kaçan haftalar atlanır (sessizce değil), seri bir sonraki
+                // gelecek haftadan devam eder.
+                while (series.NextDate < TurkeyClock.Now) series.NextDate = series.NextDate.AddDays(7);
+                AddNotification(context, NotificationType.MatchRejection,
+                    Msg.GetDefault(MessageKeys.Growth.NotifSeriesSkipped, template.MatchName, start), template.MatchId,
+                    new[] { series.CreatedByPlayerId });
                 context.SaveChanges();
                 transaction.Commit();
                 return false;
@@ -129,7 +141,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (pitch == null || stadium == null || creator == null || !pitch.IsActive)
             {
                 series.IsActive = false;
-                series.StoppedAt = DateTime.Now;
+                series.StoppedAt = TurkeyClock.Now;
                 context.SaveChanges();
                 transaction.Commit();
                 return false;
@@ -137,18 +149,26 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             var duration = template.DurationMinutes <= 0 ? 60 : template.DurationMinutes;
             var pricing = VenueRules.LoadPricing(context, stadium);
-            if (VenueRules.CheckSlot(context, pricing, pitch, start, duration) != null)
+            // Serinin kendi ileri haftaları (VenueRules.SeriesBusy) kendisini engellemez
+            if (VenueRules.CheckSlot(context, pricing, pitch, start, duration, series.SeriesId) != null)
             {
-                // Saat dolu / kapalı: bu hafta atlanır, kurucuya haber verilir
+                // Saat kapalı / blok (ör. bakım) ya da seri kurulmadan önce alınmış: bu hafta atlanır,
+                // kurucuya ve işletmeye haber verilir (sessizce atlanmaz). Seri devam eder.
                 AddNotification(context, NotificationType.MatchRejection,
                     Msg.GetDefault(MessageKeys.Growth.NotifSeriesSkipped, template.MatchName, start), template.MatchId,
                     new[] { series.CreatedByPlayerId });
+                if (stadium.OwnerPlayerId.HasValue)
+                {
+                    NotificationWriter.Add(context, NotificationType.ReservationRequest,
+                        Msg.GetDefault(MessageKeys.Growth.NotifSeriesSkippedOwner, template.MatchName, start, pitch.Name),
+                        template.MatchId, stadium.StadiumId, new[] { stadium.OwnerPlayerId.Value });
+                }
                 context.SaveChanges();
                 transaction.Commit();
                 return false;
             }
 
-            var quote = VenueRules.BuildQuote(context, pricing, pitch, start, duration, template.UserCount, 0, template.CameraRequested);
+            var quote = VenueRules.BuildQuote(context, pricing, pitch, start, duration, template.UserCount, 0, template.CameraRequested, series.SeriesId);
             var status = series.Approved ? MatchStatus.Approved : MatchStatus.Pending;
             var match = new Match
             {
@@ -167,9 +187,10 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 HomeTeamId = template.HomeTeamId,
                 AwayTeamId = template.AwayTeamId,
                 MinReliability = template.MinReliability,
+                Visibility = template.Visibility,
                 CreatedByPlayerId = series.CreatedByPlayerId,
                 SeriesId = series.SeriesId,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Matchs.Add(match);
             context.SaveChanges();
@@ -181,7 +202,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Status = ParticipantStatus.Going,
                 Side = ParticipantSide.Home,
                 Confirmed = true,
-                JoinedAt = DateTime.Now,
+                JoinedAt = TurkeyClock.Now,
             });
             foreach (var teamId in new[] { template.HomeTeamId, template.AwayTeamId }.Where(t => t.HasValue))
                 context.MatchTeam.Add(new MatchTeam { MatchId = match.MatchId, TeamId = teamId!.Value });
@@ -197,7 +218,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 context.MatchInvites.Add(new MatchInvite
                 {
                     MatchId = match.MatchId, InviterId = series.CreatedByPlayerId, InviteeId = p.PlayerId,
-                    Status = InviteStatus.Pending, CreatedAt = DateTime.Now,
+                    Status = InviteStatus.Pending, CreatedAt = TurkeyClock.Now,
                     Side = template.HomeTeamId.HasValue || template.AwayTeamId.HasValue ? p.Side : null,
                 });
             }

@@ -16,9 +16,11 @@ namespace MatcBuddy.Api.Controllers
         ITeamService _teamService;
         IPlayerTeamService _playerTeamService;
         ISocialService _socialService;
+        IInviteService _inviteService;
 
-        public TeamController(ITeamService teamService, IPlayerTeamService playerTeamService, ISocialService socialService)
+        public TeamController(ITeamService teamService, IPlayerTeamService playerTeamService, ISocialService socialService, IInviteService inviteService)
         {
+            _inviteService = inviteService;
             _teamService = teamService;
             _playerTeamService = playerTeamService;
             _socialService = socialService;
@@ -39,26 +41,22 @@ namespace MatcBuddy.Api.Controllers
             {
                 TeamName = teamModel.TeamName,
             };
-            var result = _teamService.Add(team, User.GetPlayerId());
+            var me = User.GetPlayerId();
+            var result = _teamService.Add(team, me);
             if (result.Success)
             {
-                foreach (var playerId in teamModel.PlayerId.Distinct()) // aynı oyuncu iki kez eklenmesin
+                // Kurucu takıma doğrudan girer; seçilen diğer oyunculara takım daveti gider (kabul edenler katılır)
+                var creatorRow = _playerTeamService.Add(new PlayerTeam { PlayerId = me, TeamId = team.TeamId });
+                if (!creatorRow.Success) return this.ToHttp(creatorRow);
+
+                var others = (teamModel.PlayerId ?? new List<int>()).Where(id => id != me).Distinct().ToList();
+                var invited = 0;
+                if (others.Count > 0)
                 {
-                    var playerTeam = new PlayerTeam()
-                    {
-                        PlayerId = playerId,
-                        TeamId = team.TeamId // group nesnesinin Id'sini kullanarak gruba ait olduğu belirtiliyor
-                    };
-
-                    var result1 = _playerTeamService.Add(playerTeam);
-
-                    if (!result1.Success)
-                    {
-                        return this.ToHttp(result1); // Eğer ekleme işlemi başarısız olursa, döngüyü sonlandırıp hata döndürüyoruz
-                    }
+                    var invite = _inviteService.InviteToTeam(me, team.TeamId, others);
+                    if (invite.Success) invited = invite.Data?.Invited ?? 0;
                 }
-
-                return Ok(result);
+                return Ok(new { success = true, message = result.Message, teamId = team.TeamId, invited });
             }
             return this.ToHttp(result);
         }
@@ -78,14 +76,31 @@ namespace MatcBuddy.Api.Controllers
                     return this.BadRequestError(OwnerNotAllowed);
                 }
 
-                var result1 = _teamService.AddPlayerById(playerIdModel.PlayerIds, playerIdModel.TeamId);
+                var requested = playerIdModel.PlayerIds.Distinct().ToList();
+                if (User.IsAdmin())
+                {
+                    // Admin kadroyu doğrudan düzenleyebilir
+                    var direct = _teamService.AddPlayerById(requested, playerIdModel.TeamId);
+                    if (!direct.Success) return this.ToHttp(direct);
+                    return Ok(new { success = true, invited = 0 });
+                }
 
+                // Listeden çıkarılan üyeler takımdan çıkar; listedeki yeni oyunculara davet gider (rızaları olmadan eklenmez)
+                var members = requested.Where(id => _teamService.IsPlayerInTeam(playerIdModel.TeamId, id)).ToList();
+                var newcomers = requested.Except(members).ToList();
+                var result1 = _teamService.AddPlayerById(members, playerIdModel.TeamId);
                 if (!result1.Success)
                 {
                     return this.ToHttp(result1);
                 }
 
-                return Ok(true); // tüm kullanıcılar başarıyla eklendiyse burada dönüş yapılır
+                var invited = 0;
+                if (newcomers.Count > 0)
+                {
+                    var invite = _inviteService.InviteToTeam(User.GetPlayerId(), playerIdModel.TeamId, newcomers);
+                    if (invite.Success) invited = invite.Data?.Invited ?? 0;
+                }
+                return Ok(new { success = true, invited });
             }
             else
             {

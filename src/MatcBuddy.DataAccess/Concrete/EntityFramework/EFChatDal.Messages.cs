@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -213,7 +214,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             else if (existing != null)
             {
                 existing.Emoji = emoji!;
-                existing.CreatedAt = DateTime.Now;
+                existing.CreatedAt = TurkeyClock.Now;
             }
             else if (emoji != null)
             {
@@ -223,7 +224,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     GroupMessageId = target.IsGroup ? input.GroupMessageId : null,
                     PlayerId = me,
                     Emoji = emoji,
-                    CreatedAt = DateTime.Now,
+                    CreatedAt = TurkeyClock.Now,
                 });
             }
             context.SaveChanges();
@@ -238,7 +239,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (senderId != me) return OperationResult<ChatTargetDto>.Forbidden(ErrorCodes.Message.NotYours);
             if (deleted) return OperationResult<ChatTargetDto>.BadRequest(ErrorCodes.Message.AlreadyDeleted);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             if (target.IsGroup)
             {
                 var g = context.GroupMessages.First(x => x.GroupMessageId == groupMessageId);

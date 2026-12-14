@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using System.Globalization;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
@@ -91,7 +92,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             if (expense == null)
             {
-                expense = new VenueExpense { CreatedAt = DateTime.Now };
+                expense = new VenueExpense { CreatedAt = TurkeyClock.Now };
                 context.VenueExpenses.Add(expense);
             }
             expense.StadiumId = stadiumId;
@@ -135,9 +136,10 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var matches = context.Matchs.AsNoTracking()
                 .Where(m => ids!.Contains(m.StadiumId) && m.PitchId != null && m.IsActive == MatchStatus.Approved
                             && m.MatchDate >= from && m.MatchDate < to)
-                .Select(m => new { m.MatchId, PitchId = m.PitchId!.Value, m.MatchName, MatchDate = m.MatchDate!.Value, m.DurationMinutes, m.TotalPrice })
+                .Select(m => new { m.MatchId, PitchId = m.PitchId!.Value, m.MatchName, MatchDate = m.MatchDate!.Value, m.DurationMinutes, m.TotalPrice, m.IsPaid, m.NoShow })
                 .ToList()
-                .Select(m => new VenueFinance.FinanceMatch(m.MatchId, m.PitchId, m.MatchName, m.MatchDate, m.DurationMinutes, m.TotalPrice ?? 0m))
+                .Select(m => new VenueFinance.FinanceMatch(m.MatchId, m.PitchId, m.MatchName, m.MatchDate, m.DurationMinutes, m.TotalPrice ?? 0m,
+                    m.IsPaid, m.NoShow))
                 .ToList();
 
             var bookings = context.SlotBlocks.AsNoTracking()
@@ -155,7 +157,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .Select(e => new VenueFinance.FinanceExpense(e.ExpenseId, e.Date, e.Category, e.Amount, e.Description))
                 .ToList();
 
-            return OperationResult<OwnerFinanceDto>.Ok(VenueFinance.Build(year, month, DateTime.Now, matches, bookings, expenses,
+            return OperationResult<OwnerFinanceDto>.Ok(VenueFinance.Build(year, month, TurkeyClock.Now, matches, bookings, expenses,
                 pitches.Select(p => new VenueFinance.FinancePitch(p.PitchId, p.Name)).ToList()));
         }
     }

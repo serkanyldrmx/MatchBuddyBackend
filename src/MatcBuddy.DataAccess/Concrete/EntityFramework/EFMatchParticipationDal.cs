@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.DataAccess.EntityFramework;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
@@ -41,7 +42,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var transaction = context.Database.BeginTransaction();
 
             match.CreatedByPlayerId = creatorPlayerId;
-            if (match.CreatedAt == default) match.CreatedAt = DateTime.Now;
+            if (match.CreatedAt == default) match.CreatedAt = TurkeyClock.Now;
             context.Matchs.Add(match);
             context.SaveChanges();
 
@@ -52,7 +53,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Status = ParticipantStatus.Going,
                 Side = ParticipantSide.Home,
                 Confirmed = true,
-                JoinedAt = DateTime.Now,
+                JoinedAt = TurkeyClock.Now,
             });
             AddActivity(context, ActivityType.MatchCreated, creatorPlayerId, matchId: match.MatchId);
             context.SaveChanges();
@@ -70,13 +71,17 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 : OperationResult<bool>.Forbidden();
         }
 
-        public OperationResult<byte> Join(int matchId, int playerId, byte? side = null, int? slot = null)
+        public OperationResult<byte> Join(int matchId, int playerId, byte? side = null, int? slot = null, bool viaInviteLink = false)
         {
             using var context = new MatcBuddyContext();
             using var transaction = context.Database.BeginTransaction();
 
             var match = LockMatch(context, matchId);
             if (match == null) return OperationResult<byte>.NotFound();
+
+            // Sadece davetle açık maç: davetli / takım üyesi / kadro kaydı olan ya da davet linkiyle gelen katılabilir
+            if (!viaInviteLink && !HasClosedMatchAccess(context, match, playerId))
+                return OperationResult<byte>.Forbidden(ErrorCodes.Match.InviteOnly);
 
             // side/slot: sahada dokunulan boş yer (doluysa normal kural)
             var result = ParticipationCore.Join(context, match, playerId, side is 1 or 2 ? side : null, checkReliability: true, preferredSlot: slot);
@@ -99,11 +104,16 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var match = LockMatch(context, matchId);
             if (match == null) return OperationResult<LeaveResultDto>.NotFound();
 
-            var wasGoing = context.MatchParticipants.Any(p => p.MatchId == matchId && p.PlayerId == playerId && p.Status == ParticipantStatus.Going);
+            // Tesisin reddettiği / iptal ettiği maçtan çıkmak cezasızdır (oyuncunun suçu değil)
+            var wasGoing = match.IsActive != RejectedStatus
+                && context.MatchParticipants.Any(p => p.MatchId == matchId && p.PlayerId == playerId && p.Status == ParticipantStatus.Going);
             var result = ParticipationCore.Leave(context, match, playerId);
             if (!result.Success) return OperationResult<LeaveResultDto>.Fail(result.Status, result.Code!, result.Args);
 
-            var penalty = wasGoing ? ReliabilityCore.PenaltyFor(match, DateTime.Now) : new LeavePenalty("none", null, 0, 0);
+            // Kurucu tesis rezervasyonundan ücretsiz iptal süresi içinde çekildi: işletmeye "geç iptal"
+            if (wasGoing) EFVenueDal.NotifyLateCancel(context, match, playerId, deleted: false);
+
+            var penalty = wasGoing ? ReliabilityCore.PenaltyFor(match, TurkeyClock.Now) : new LeavePenalty("none", null, 0, 0);
             if (penalty.Type.HasValue && penalty.Penalty > 0)
             {
                 ReliabilityCore.AddEvent(context, playerId, matchId, penalty.Type.Value, -penalty.Penalty, reasonCode, note);
@@ -268,7 +278,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Note = note,
                 Side = side,
                 AddedByPlayerId = actorPlayerId,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.MatchGuests.Add(guest);
             context.SaveChanges();
@@ -347,13 +357,13 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var match = LockMatch(context, matchId);
             if (match == null) return OperationResult<bool>.NotFound();
             if (!CanManage(context, match, actorPlayerId, isAdmin)) return OperationResult<bool>.Forbidden();
-            if (!IsPast(match))
+            if (!IsPast(match) || match.IsActive == RejectedStatus)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Match.ResultNotPlayed);
 
             var isFirstEntry = match.ResultEnteredAt == null;
             match.HomeScore = homeScore;
             match.AwayScore = awayScore;
-            match.ResultEnteredAt = DateTime.Now;
+            match.ResultEnteredAt = TurkeyClock.Now;
 
             // Sonuç (ve istatistikler) her girişte bütünüyle yenilenir; Going olmayanlar yok sayılır
             var going = context.MatchParticipants
@@ -396,7 +406,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             var match = LockMatch(context, matchId);
             if (match == null) return OperationResult<bool>.NotFound();
-            if (!IsPast(match))
+            if (!IsPast(match) || match.IsActive == RejectedStatus)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Match.MvpNotOpen);
             if (voterPlayerId == votedPlayerId)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Match.MvpSelfVote);
@@ -418,13 +428,13 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     MatchId = matchId,
                     VoterPlayerId = voterPlayerId,
                     VotedPlayerId = votedPlayerId,
-                    CreatedAt = DateTime.Now
+                    CreatedAt = TurkeyClock.Now
                 });
             }
             else
             {
                 vote.VotedPlayerId = votedPlayerId;
-                vote.CreatedAt = DateTime.Now;
+                vote.CreatedAt = TurkeyClock.Now;
             }
             context.SaveChanges();
 
@@ -441,7 +451,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             var match = LockMatch(context, matchId);
             if (match == null) return OperationResult<bool>.NotFound();
-            if (!IsPast(match))
+            if (!IsPast(match) || match.IsActive == RejectedStatus)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Match.RatingNotOpen);
 
             var goingIds = context.MatchParticipants
@@ -467,7 +477,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .Where(r => r.MatchId == matchId && r.RaterPlayerId == raterPlayerId && ratedIds.Contains(r.RatedPlayerId))
                 .ToList();
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             foreach (var input in distinctRatings)
             {
                 var row = existing.FirstOrDefault(r => r.RatedPlayerId == input.PlayerId);
@@ -535,7 +545,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             }
             else
             {
-                context.MatchLikes.Add(new MatchLike { MatchId = matchId, PlayerId = playerId, CreatedAt = DateTime.Now });
+                context.MatchLikes.Add(new MatchLike { MatchId = matchId, PlayerId = playerId, CreatedAt = TurkeyClock.Now });
                 match.Likes += 1;
                 liked = true;
             }
@@ -631,6 +641,14 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     }
                 }
                 changes.Add("capacity");
+            }
+
+            // Görünürlük (açık / sadece davet): kadroya bildirim gitmez
+            if (input.Visibility.HasValue)
+            {
+                if (!MatchVisibility.IsValid(input.Visibility))
+                    return OperationResult<bool>.FieldError("visibility", ErrorCodes.Match.InvalidVisibility);
+                match.Visibility = input.Visibility.Value;
             }
 
             if (isAdmin)
@@ -731,7 +749,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 if (row.ActorPlayerId != leader.PlayerId)
                 {
                     row.ActorPlayerId = leader.PlayerId;
-                    row.CreatedAt = DateTime.Now;
+                    row.CreatedAt = TurkeyClock.Now;
                 }
                 row.Value = leader.Votes;
             }
@@ -741,12 +759,32 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         // Okuma işlemleri
         // ------------------------------------------------------------------
 
+        /// <summary>Akışta gösterilen geçmiş maçlar (sonuçlar) için geriye dönük gün sayısı.</summary>
+        public const int FeedRecentDays = 14;
+
+        /// <summary>Akış penceresinin başlangıcı: bundan önce oynanmış maçlar akışa gelmez (tarihsiz maçlar gelir).</summary>
+        public static DateTime FeedWindowStart(DateTime now) => now.Date.AddDays(-FeedRecentDays);
+
         public List<MatchFeedItemDto> GetMatchFeed(int playerId)
         {
             using var context = new MatcBuddyContext();
 
+            // Yaklaşan / süren maçlar + son FeedRecentDays günün sonuçları.
+            // Sadece davetle açık maçlar yalnızca erişimi olanlara (kurucu, davetli, kadro kaydı, takım üyesi) görünür.
+            var since = FeedWindowStart(TurkeyClock.Now);
+            var invitedMatchIds = context.MatchInvites.Where(i => i.InviteeId == playerId).Select(i => i.MatchId);
+            var myMatchIds = context.MatchParticipants.Where(p => p.PlayerId == playerId).Select(p => p.MatchId);
+            var myTeamIds = context.PlayerTeam.Where(pt => pt.PlayerId == playerId).Select(pt => pt.TeamId);
+
             var matches = (from m in context.Matchs.AsNoTracking()
                            join s in context.Stadiums.AsNoTracking() on m.StadiumId equals s.StadiumId
+                           where (m.MatchDate == null || m.MatchDate >= since)
+                                 && (m.Visibility != MatchVisibility.InviteOnly
+                                     || m.CreatedByPlayerId == playerId
+                                     || invitedMatchIds.Contains(m.MatchId)
+                                     || myMatchIds.Contains(m.MatchId)
+                                     || (m.HomeTeamId != null && myTeamIds.Contains(m.HomeTeamId.Value))
+                                     || (m.AwayTeamId != null && myTeamIds.Contains(m.AwayTeamId.Value)))
                            orderby m.MatchDate descending
                            select new
                            {
@@ -761,6 +799,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                                m.StadiumId,
                                s.StadiumName,
                                StadiumAddress = s.Address,
+                               StadiumCity = s.City,
                                m.CreatedByPlayerId,
                                m.HomeScore,
                                m.AwayScore
@@ -769,8 +808,11 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             // Tesis paketi: saha / kapak / takım adları
             var venueLookup = VenueRules.MatchVenueLookup.Load(context, matches.Select(m => m.Entity));
 
+            var feedMatchIds = matches.Select(m => m.MatchId).ToList();
+
             // Aktif kadro kayıtları + benim (gelemiyor dahil) kayıtlarım
             var participants = context.MatchParticipants.AsNoTracking()
+                .Where(p => feedMatchIds.Contains(p.MatchId))
                 .Where(p => p.Status != ParticipantStatus.Declined || p.PlayerId == playerId)
                 .Select(p => new { p.MatchParticipantId, p.MatchId, p.PlayerId, p.Status, p.JoinedAt })
                 .ToList();
@@ -788,6 +830,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ToHashSet();
 
             var voteCounts = context.MvpVotes.AsNoTracking()
+                .Where(v => feedMatchIds.Contains(v.MatchId))
                 .GroupBy(v => new { v.MatchId, v.VotedPlayerId })
                 .Select(g => new { g.Key.MatchId, g.Key.VotedPlayerId, Votes = g.Count() })
                 .ToList();
@@ -843,6 +886,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     StadiumId = m.StadiumId,
                     StadiumName = m.StadiumName,
                     StadiumAddress = m.StadiumAddress,
+                    StadiumCity = m.StadiumCity,
                     CreatedBy = PlayerOrNull(m.CreatedByPlayerId),
                     ParticipantsPreview = previews.TryGetValue(m.MatchId, out var ids)
                         ? ids.Select(id => PlayerOrNull(id)).Where(p => p != null).Select(p => p!).ToList()
@@ -937,7 +981,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var canReview = match.PitchId.HasValue
                             && match.IsActive != RejectedStatus
                             && match.MatchDate.HasValue
-                            && match.MatchDate.Value.AddMinutes(match.DurationMinutes) <= DateTime.Now
+                            && match.MatchDate.Value.AddMinutes(match.DurationMinutes) <= TurkeyClock.Now
                             && mine?.Status == ParticipantStatus.Going;
 
             // Güvenilirlik rozetleri ve "gelmedi" işaretleri (docs/reliability-api.md)
@@ -973,6 +1017,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 },
                 CreatedBy = createdBy == null ? null : PlayerSummaryDto.FromPlayer(createdBy),
                 CanManage = canManage,
+                HasAccess = canManage || HasClosedMatchAccess(context, match, playerId),
                 CanArrange = canManage || mine?.Status == ParticipantStatus.Going,
                 IsPast = IsPast(match),
                 MyStatus = mine?.Status,
@@ -1026,7 +1071,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             detail.MinReliability = match.MinReliability;
             detail.RepeatWeekly = MatchSeriesService.IsActive(context, match.SeriesId);
             detail.NoShowWindowOpen = canManage && IsPast(match) && match.ReliabilitySettledAt == null && match.IsActive != RejectedStatus
-                && match.MatchDate!.Value.AddHours(P.Int(ParameterKeys.Reliability.NoShowMarkWindowHours)) > DateTime.Now;
+                && match.MatchDate!.Value.AddHours(P.Int(ParameterKeys.Reliability.NoShowMarkWindowHours)) > TurkeyClock.Now;
             if (canManage) detail.Withdrawals = new EFReliabilityDal().Withdrawals(match.MatchId);
             return detail;
         }
@@ -1077,7 +1122,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var player = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == playerId);
             if (player == null) return null;
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var played = (from p in context.MatchParticipants.AsNoTracking()
                           join m in context.Matchs.AsNoTracking() on p.MatchId equals m.MatchId
                           where p.PlayerId == playerId && p.Status == ParticipantStatus.Going && m.MatchDate < now
@@ -1144,7 +1189,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public List<LeaderboardRowDto> GetLeaderboard(int top, int viewerPlayerId)
         {
             using var context = new MatcBuddyContext();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             // Admin hesaplar, silinmiş hesaplar ve engeller (iki yön) hariç
             var blocked = SocialGraph.Load(context, viewerPlayerId).BlockedEither;
@@ -1263,6 +1308,17 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ToList();
         }
 
+        public bool IsPlayedVenueMatch(int matchId)
+        {
+            using var context = new MatcBuddyContext();
+            var now = TurkeyClock.Now;
+            return (from m in context.Matchs.AsNoTracking()
+                    join s in context.Stadiums.AsNoTracking() on m.StadiumId equals s.StadiumId
+                    where m.MatchId == matchId && m.PitchId != null && s.OwnerPlayerId != null
+                          && m.IsActive != RejectedStatus && m.MatchDate != null && m.MatchDate < now
+                    select m.MatchId).Any();
+        }
+
         public bool DeleteMatch(int matchId, int? actorPlayerId = null)
         {
             using var context = new MatcBuddyContext();
@@ -1273,7 +1329,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             // Kurucu, başkalarının katıldığı maçı son dakika iptal ederse kendi puanı düşer (docs/reliability-api.md)
             if (actorPlayerId.HasValue && match.CreatedByPlayerId == actorPlayerId && match.IsActive != RejectedStatus && !IsPast(match)
-                && ReliabilityCore.PenaltyFor(match, DateTime.Now).Type.HasValue
+                && ReliabilityCore.PenaltyFor(match, TurkeyClock.Now).Type.HasValue
                 && context.MatchParticipants.Any(p => p.MatchId == matchId && p.PlayerId != actorPlayerId && p.Status == ParticipantStatus.Going))
             {
                 ReliabilityCore.AddEvent(context, actorPlayerId.Value, matchId, ReliabilityEventType.OrganizerLateCancel,
@@ -1290,6 +1346,9 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             // Tesis yorumları maça NoAction FK ile bağlı: elle silinir
             context.VenueReviews.Where(r => r.MatchId == matchId).ExecuteDelete();
 
+            // Kurucu onaylı tesis rezervasyonunu ücretsiz iptal süresi içinde sildi: işletmeye "geç iptal" (genel iptal yerine)
+            var lateNotified = actorPlayerId.HasValue && EFVenueDal.NotifyLateCancel(context, match, actorPlayerId.Value, deleted: true);
+
             // Oynanmamış maç iptal edildiyse kadrodakilere, yedeklere ve tesise haber ver (sahaya boşuna gitmesinler).
             // Maç silindiği için bildirim maça bağlanmaz (MatchId = null).
             if (!IsPast(match))
@@ -1298,7 +1357,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     .Where(p => p.MatchId == matchId && (p.Status == ParticipantStatus.Going || p.Status == ParticipantStatus.Waitlist))
                     .Select(p => p.PlayerId)
                     .ToList();
-                if (match.PitchId.HasValue)
+                if (match.PitchId.HasValue && !lateNotified)
                 {
                     var ownerId = context.Stadiums.AsNoTracking().Where(s => s.StadiumId == match.StadiumId)
                         .Select(s => s.OwnerPlayerId).FirstOrDefault();
@@ -1328,7 +1387,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public int SendDueReminders()
         {
             using var context = new MatcBuddyContext();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var until = now.AddHours(P.Int(ParameterKeys.Match.ReminderLeadHours));
 
             var due = (from p in context.MatchParticipants

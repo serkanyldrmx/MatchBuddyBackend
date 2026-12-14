@@ -19,9 +19,22 @@ Hata gövdesi: `{ success:false, message }` (400/403/404).
 
 Team silinirken turnuvada kaydı varsa `DeleteTeam` 400 döner ("Takım bir turnuvada yer alıyor").
 
+## Onay akışı (migration `20261214110140_TournamentApprovalsAndPlayerCity`)
+- **Halısaha onayı** (`Tournaments.StadiumApproval`: 0 gerekmiyor, 1 bekliyor, 2 onaylandı, 3 reddedildi; `StadiumRejectReason` nvarchar(200)):
+  - Sahibi olan (partner) bir saha seçilirse ve düzenleyen sahanın sahibi değilse turnuva 1 ile açılır; sahibine `NotificationType.TournamentStadiumRequest = 17` gider (push/bildirim linki `/venue/tournaments`).
+  - 1 veya 3 iken: takım kaydı, kayıt onayı ve başlatma 400 (`TOURNAMENT_STADIUM_APPROVAL_PENDING` / `TOURNAMENT_STADIUM_REJECTED`); turnuva listede yalnızca düzenleyene görünür.
+  - Sahip `RespondStadium` ile onaylar/reddeder (gerekçe ≤ 200); düzenleyene `TournamentUpdate` bildirimi gider.
+  - Düzenleyen `ChangeStadium` ile sahayı değiştirebilir / kaldırabilir (kayıt açıkken); partner sahaya geçişte onay yeniden istenir.
+- **Takım onayı** (`TournamentTeams.IsApproved`, mevcut kayıtlar için varsayılan 1):
+  - Düzenleyenin kaydettiği takım doğrudan onaylıdır; diğer kayıtlar istek olarak düşer (`IsApproved=0`), düzenleyene bildirim gider.
+  - Düzenleyen `RespondTeam` ile kabul eder (kontenjan kontrolü) ya da reddeder (satır silinir); takım üyelerine bildirim gider.
+  - Bekleyen istekler kontenjana, `teamCount`'a, puan tablosuna ve fikstüre sayılmaz; başlatırken düşürülür ve takımlarına haber verilir.
+  - Bekleyen istekleri yalnızca düzenleyen ve isteği yapan takımın üyeleri görür (`teams[].isApproved=false`).
+- DTO ekleri: Summary → `stadiumApproval`, `stadiumRejectReason`, `pendingTeamCount`; `teams[].isApproved`.
+
 ## Kurallar
 - **Oluşturma:** herkes. Status 0.
-- **Takım kaydı:** Status 0 iken; kaydı yapan o takımın üyesi olmalı, kontenjan dolmamış olmalı, takım daha önce eklenmemiş olmalı.
+- **Takım kaydı:** Status 0 iken ve saha onayı tamamken; kaydı yapan o takımın üyesi olmalı, onaylı takım sayısı kontenjanı doldurmamış olmalı, takım daha önce eklenmemiş (istek dahil) olmalı.
 - **Kayıttan çekilme:** Status 0 iken; takım üyesi veya canManage.
 - **Başlatma (canManage, Status 0, en az 2 takım; lig için en az 3):**
   - **Lig:** circle method ile tek devre fikstür üretilir. Takım sayısı tekse her turda bir takım bay geçer; bay için fikstür satırı oluşturulmaz. Tur r'nin tarihi `StartDate + 7*(r-1) gün`, saat StartDate'in saati.
@@ -88,3 +101,7 @@ Team silinirken turnuvada kaydı varsa `DeleteTeam` 400 döner ("Takım bir turn
 | POST | SubmitResult | `{ fixtureId, homeScore, awayScore, winnerTeamId? }` | |
 | POST | UpdateFixtureDate | `{ fixtureId, matchDate }` | |
 | POST | Delete | `{ tournamentId }` | |
+| POST | RespondTeam | `{ tournamentId, teamId, approve }` | düzenleyen |
+| POST | ChangeStadium | `{ tournamentId, stadiumId? }` | düzenleyen, kayıt açıkken |
+| GET | StadiumRequests | `?approval=` (1/2/3, boş = hepsi) | sahibi olduğum sahalardaki talepler (`TournamentStadiumRequestDto` = Summary + description, createdAt) |
+| POST | RespondStadium | `{ tournamentId, approve, reason? }` | saha sahibi |

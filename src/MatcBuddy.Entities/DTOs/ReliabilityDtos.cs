@@ -47,6 +47,19 @@ namespace MatcBuddy.Entities.DTOs
         public int NoShows { get; set; }
         /// <summary>Yalnızca oyuncunun kendisi ve admin görür.</summary>
         public List<ReliabilityHistoryItemDto>? History { get; set; }
+
+        /// <summary>Doğrulanmış oyuncu rozeti: tüm koşullar sağlanınca true.</summary>
+        public bool Verified { get; set; }
+        /// <summary>Rozet koşulları ve ilerleme (Key: email | matches | score | noShow).</summary>
+        public List<VerificationStepDto> Verification { get; set; } = new();
+    }
+
+    public class VerificationStepDto
+    {
+        public string Key { get; set; } = string.Empty;
+        public bool Met { get; set; }
+        public int Current { get; set; }
+        public int Target { get; set; }
     }
 
     /// <summary>Kurucunun maç detayında gördüğü son dakika çekilmeler / gelmeyenler.</summary>

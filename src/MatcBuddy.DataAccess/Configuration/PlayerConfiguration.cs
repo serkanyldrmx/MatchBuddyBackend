@@ -46,6 +46,13 @@ namespace MatcBuddy.DataAccess.Configuration
                 .IsRequired();
 
             builder
+                .Property(b => b.City)
+                .HasMaxLength(60);
+
+            builder.Property(b => b.FavoriteClubId).HasMaxLength(20);
+            builder.Property(b => b.FavoriteClubName).HasMaxLength(80);
+
+            builder
                 .Property(b => b.Size)
                 .IsRequired();
 
@@ -68,6 +75,9 @@ namespace MatcBuddy.DataAccess.Configuration
             // modelde varsayılan tanımlanmaz ki EF yeni kayıtlarda değeri her zaman göndersin (false da yazılabilsin).
             builder.Property(b => b.TermsVersion).HasMaxLength(20);
             builder.Property(b => b.ReliabilityScore).HasDefaultValue(100);
+
+            // Yönetici engeli (IsBanned: bool, varsayılan false)
+            builder.Property(b => b.BanReason).HasMaxLength(500);
 
         }
     }

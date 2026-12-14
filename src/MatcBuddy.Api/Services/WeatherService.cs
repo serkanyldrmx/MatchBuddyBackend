@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using System.Globalization;
 using System.Text.Json;
 using MatcBuddy.DataAccess;
@@ -51,7 +52,7 @@ namespace MatcBuddy.Api.Services
                               select new { m.MatchId, m.MatchDate, m.DurationMinutes, s.Location, s.City, s.District, Indoor = p != null && p.IsIndoor })
                 .ToListAsync(ct);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var result = new List<MatchWeatherDto>();
             foreach (var r in rows)
             {

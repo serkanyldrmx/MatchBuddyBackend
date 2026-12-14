@@ -18,6 +18,7 @@ public class NotificationUrlTests
     [InlineData(NotificationType.TournamentUpdate, null, null, "/tournaments")]
     [InlineData(NotificationType.ReservationRequest, 5, null, "/venue/reservations")]
     [InlineData(NotificationType.VenueReview, 5, null, "/venue/reviews")]
+    [InlineData(NotificationType.TournamentStadiumRequest, null, 4, "/venue/tournaments")]
     [InlineData(NotificationType.SlotDeal, null, 3, "/venues/3")]
     [InlineData(NotificationType.StadiumAdded, null, 3, "/venues/3")]
     [InlineData(NotificationType.MatchRejection, null, 3, "/NotificationList")] // silinmiş maç: gidilecek maç yok

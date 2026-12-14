@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Api.Security;
 using MatcBuddy.Api.Services;
 using MatcBuddy.Business.Abstract;
@@ -64,7 +65,8 @@ namespace MatcBuddy.Api.Controllers
         }
 
         [HttpPost("MessageSave")]
-        public IActionResult MessageSave(MessageSaveModel mesageModel, [FromServices] MatcBuddy.Api.Hubs.RealtimeNotifier realtime)
+        public IActionResult MessageSave(MessageSaveModel mesageModel, [FromServices] MatcBuddy.Api.Hubs.RealtimeNotifier realtime,
+            [FromServices] MatcBuddy.Api.Services.Push.MessagePushService push)
         {
             // Metin ya da fotoğraf (mediaId) dolu olmalı
             if (string.IsNullOrWhiteSpace(mesageModel.MatchMessage) && mesageModel.MediaId == null)
@@ -102,7 +104,7 @@ namespace MatcBuddy.Api.Controllers
                 RecipientPlayerId = mesageModel.RecipientPlayerId,
                 MatchMessage = mesageModel.MatchMessage?.Trim() ?? string.Empty,
                 // Sunucu saati: istemci saati yanlış olsa da sıralama ve okunmamış sayısı doğru kalsın
-                SendingDate = DateTime.Now,
+                SendingDate = TurkeyClock.Now,
                 Status = mesageModel.Status,
                 MediaId = mesageModel.MediaId,
                 ImageUrl = imageUrl,
@@ -115,6 +117,8 @@ namespace MatcBuddy.Api.Controllers
                 if (_chatService.MarkDirectRead(User.GetPlayerId(), mesageModel.RecipientPlayerId ?? 0) > 0)
                     _ = realtime.DirectReadAsync(User.GetPlayerId(), mesageModel.RecipientPlayerId ?? 0);
                 _ = realtime.DirectMessageAsync(User.GetPlayerId(), mesageModel.RecipientPlayerId ?? 0);
+                // Telefona bildirim (uygulama kapalıyken de)
+                _ = push.DirectAsync(User.GetPlayerId(), mesageModel.RecipientPlayerId ?? 0, message.MatchMessage, imageUrl != null);
                 return Ok(result);
             }
             return this.ToHttp(result);

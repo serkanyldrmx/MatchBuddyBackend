@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.Utilities.Results;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public List<AdminOwnerDto> Owners()
         {
             using var context = new MatcBuddyContext();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var owners = context.Players.AsNoTracking().Where(p => p.Role == PlayerRoles.Owner && !p.IsDeleted)
                 .OrderBy(p => p.PlayerName).ThenBy(p => p.PlayerId).ToList();
             var ownerIds = owners.Select(o => o.PlayerId).ToList();
@@ -51,7 +52,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var context = new MatcBuddyContext();
             var owner = context.Players.AsNoTracking().First(p => p.PlayerId == ownerId);
             var stadiums = context.Stadiums.AsNoTracking().Where(s => s.OwnerPlayerId == ownerId).OrderBy(s => s.StadiumId).ToList();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
 
             var details = stadiums.Select(s =>
             {
@@ -129,7 +130,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 ProfilePictureUrl = photoUrls.FirstOrDefault(),
                 // Bitiş verilmezse venue.defaultMembershipDays (0 = süresiz)
                 MembershipUntil = o.MembershipUntil ?? (P.Int(ParameterKeys.Venue.DefaultMembershipDays) is var days && days > 0
-                    ? DateTime.Today.AddDays(days) : null),
+                    ? TurkeyClock.Today.AddDays(days) : null),
                 MembershipSuspended = false,
             };
             context.Players.Add(owner);
@@ -148,7 +149,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 IsListed = true,
                 OpeningTime = new TimeOnly(9, 0),
                 ClosingTime = new TimeOnly(0, 0),
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Stadiums.Add(stadium);
             context.SaveChanges();
@@ -242,7 +243,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 IsListed = true, // işletmesi olmadığı için görünmez
                 OpeningTime = new TimeOnly(9, 0),
                 ClosingTime = new TimeOnly(0, 0),
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Stadiums.Add(stadium);
             context.SaveChanges();

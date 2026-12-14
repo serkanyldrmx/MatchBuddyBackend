@@ -67,6 +67,12 @@ saha adı değişirse kadrodaki oyunculara bildirim gider ve hatırlatma yeni sa
 
 Hata kodları: `EXTERNAL_NOT_EXTERNAL_MATCH`, `EXTERNAL_MATCH_CLOSED`, `MATCH_ORGANIZER_ONLY` + yukarıdakiler.
 
+**Bağlanmış saha:** admin harici sahayı gerçek bir tesise bağladıysa (`LinkExternalVenues`) maç o tesise taşınır ama
+saha seçilmemiştir (`pitchId = null`, platform dışı ayarlanmış maç). Kurucu bu maçta da saat, süre ve ücreti
+değiştirebilir; `venueName`, `address`, `phone`, `location` yok sayılır (tesisin bilgileri işletmeye aittir).
+Maç DTO'sunda `venue.isExternal = true` ve `venue.isLinked = true` döner; `venue.stadiumId` tesis sayfasıdır.
+Bu maçlar tesisin finansına girmez; geçmişte kalsalar da kurucu silebilir.
+
 ### GET /api/Match/MyExternalVenues
 
 `[{ stadiumId, name, address, city, district, phone, location, matchCount, lastMatchDate }]` — son kullanılan önce.

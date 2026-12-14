@@ -16,7 +16,9 @@ namespace MatcBuddy.DataAccess.Configuration
             builder.Property(x => x.Name).HasMaxLength(80).IsRequired();
             builder.Property(x => x.Description).HasMaxLength(500);
             builder.Property(x => x.StartDate).HasColumnType("datetime");
+            builder.Property(x => x.StadiumRejectReason).HasMaxLength(200);
             builder.HasIndex(x => new { x.Status, x.StartDate });
+            builder.HasIndex(x => new { x.StadiumId, x.StadiumApproval });
 
             builder.HasOne(x => x.Stadium).WithMany().HasForeignKey(x => x.StadiumId).OnDelete(DeleteBehavior.SetNull);
             builder.HasOne(x => x.CreatedByPlayer).WithMany().HasForeignKey(x => x.CreatedByPlayerId).OnDelete(DeleteBehavior.NoAction);

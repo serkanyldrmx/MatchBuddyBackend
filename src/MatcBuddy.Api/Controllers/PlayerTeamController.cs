@@ -15,8 +15,10 @@ namespace MatcBuddy.Api.Controllers
         private readonly IPlayerTeamService _playerTeamService;
         private readonly ITeamService _teamService;
         private readonly ISocialService _socialService;
-        public PlayerTeamController(IPlayerTeamService playerTeamService, ITeamService teamService, ISocialService socialService)
+        private readonly IInviteService _inviteService;
+        public PlayerTeamController(IPlayerTeamService playerTeamService, ITeamService teamService, ISocialService socialService, IInviteService inviteService)
         {
+            _inviteService = inviteService;
             _playerTeamService = playerTeamService;
             _teamService = teamService;
             _socialService = socialService;
@@ -25,13 +27,15 @@ namespace MatcBuddy.Api.Controllers
         [HttpPost("SavePLayerTeam")]
         public IActionResult SavePLayerTeam(PlayerTeamModel playerTeamModel)
         {
-            // Kişi kendini bir takıma ekleyebilir (maça katılma).
-            // Başka birini eklemek için takımın oyuncusu veya admin olmak gerekir.
+            // Takıma kimse rızası olmadan eklenmez: admin dışında bu uç davet gönderir (InviteToTeam kuralları:
+            // davet eden takım üyesi olmalı; kişi kendini davet edemez, takıma katılmak için davet almalıdır).
             var me = User.GetPlayerId();
-            var addingSelf = playerTeamModel.PlayerId == me;
-            if (!addingSelf && !User.IsAdmin() && !_teamService.IsPlayerInTeam(playerTeamModel.TeamId, me))
+            if (!User.IsAdmin())
             {
-                return Forbid();
+                var invite = _inviteService.InviteToTeam(me, playerTeamModel.TeamId, new List<int> { playerTeamModel.PlayerId });
+                return this.ToHttp(invite, invite.Success
+                    ? new { Success = true, invite.Message, invite.Data.Invited, invite.Data.Skipped }
+                    : null);
             }
             // İşletme hesapları takıma eklenemez
             if (_socialService.OwnerIds(new[] { playerTeamModel.PlayerId }).Count > 0)
