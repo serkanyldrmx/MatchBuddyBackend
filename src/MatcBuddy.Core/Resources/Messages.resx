@@ -2289,4 +2289,10 @@
     <value>{0} takımının '{1}' turnuvasına kayıt isteği reddedildi.</value>
     <comment>{0}: takım, {1}: turnuva</comment>
   </data>
+  <data name="FOOTBALL_CLUB_NOT_FOUND" xml:space="preserve">
+    <value>Bu kulüp Süper Lig listesinde bulunamadı.</value>
+  </data>
+  <data name="FOOTBALL_NOT_READY" xml:space="preserve">
+    <value>Lig verisi henüz yüklenmedi, birazdan tekrar dene.</value>
+  </data>
 </root>

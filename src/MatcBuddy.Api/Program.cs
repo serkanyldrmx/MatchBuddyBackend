@@ -186,6 +186,15 @@ namespace MatcBuddy.Api
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("MatcBuddy/1.0");
             });
             builder.Services.AddSingleton<WeatherService>();
+            // Tuttuğum takım: Süper Lig verisi arka planda eşitlenir (docs/football-api.md, TheSportsDB ücretsiz)
+            builder.Services.Configure<MatcBuddy.Api.Services.Football.FootballOptions>(builder.Configuration.GetSection(MatcBuddy.Api.Services.Football.FootballOptions.SectionName));
+            builder.Services.AddHttpClient(MatcBuddy.Api.Services.Football.FootballSyncService.HttpClientName, c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(20);
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("MatcBuddy/1.0");
+            });
+            builder.Services.AddSingleton<MatcBuddy.Api.Services.Football.FootballStore>();
+            builder.Services.AddHostedService<MatcBuddy.Api.Services.Football.FootballSyncService>();
             builder.Services.AddSingleton<ShareService>();
             // E-posta merkezi: bağlantılar + dakikalık zamanlayıcı (hatırlatma / toplu gönderim)
             builder.Services.AddSingleton<MatcBuddy.Api.Services.EmailLinks>();

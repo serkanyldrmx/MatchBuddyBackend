@@ -659,6 +659,8 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             player.PhoneNumber = string.Empty;
             player.Address = string.Empty;
             player.City = null;
+            player.FavoriteClubId = null;
+            player.FavoriteClubName = null;
             player.ProfilePictureUrl = null;
             player.ProfileMediaId = null; // medya dosyaları API katmanında (MediaService) silinir
             player.Password = randomPasswordHash;

@@ -49,6 +49,9 @@ namespace MatcBuddy.DataAccess.Configuration
                 .Property(b => b.City)
                 .HasMaxLength(60);
 
+            builder.Property(b => b.FavoriteClubId).HasMaxLength(20);
+            builder.Property(b => b.FavoriteClubName).HasMaxLength(80);
+
             builder
                 .Property(b => b.Size)
                 .IsRequired();

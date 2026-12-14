@@ -700,4 +700,10 @@
   <data name="MSG_EMAIL_REMINDERS_OFF" xml:space="preserve">
     <value>Email reminder turned off.</value>
   </data>
+  <data name="FOOTBALL_CLUB_NOT_FOUND" xml:space="preserve">
+    <value>This club is not in the Süper Lig list.</value>
+  </data>
+  <data name="FOOTBALL_NOT_READY" xml:space="preserve">
+    <value>League data is not loaded yet, try again shortly.</value>
+  </data>
 </root>
