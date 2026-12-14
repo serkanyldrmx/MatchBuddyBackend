@@ -33,6 +33,12 @@ Demo takımlar:
 - `demo_admin` — şifre: `Admin!2026` (sunum ve test için; yönetim paneli `/adminPanel`).
 - Seed, geçici `seed_admin` hesabı kullanır ve sonunda siler. Mevcut admin hesabına dokunulmaz.
 
+## İlk giriş rehberi testi
+- `test_rehber` — şifre: `Rehber!2026` (oyuncu, İstanbul; elle açıldı, seed'de yok).
+- Rehber kayıttan / ilk sosyal girişten sonra kendiliğinden açılır; her zaman profil menüsündeki **Uygulama rehberi** ile de açılır. Konsoldan açmak için:
+  `localStorage.setItem('mb-welcome-tour', JSON.parse(localStorage.getItem('user')).playerId)`
+  çalıştırıp `/home` sayfasını yenile.
+
 ## Giriş adresleri
 - Oyuncu: giriş yaptıktan sonra `/home`.
 - İşletme: giriş yaptıktan sonra panel kendiliğinden açılır (`/venue`).
