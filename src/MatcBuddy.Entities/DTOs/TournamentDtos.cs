@@ -21,6 +21,18 @@ namespace MatcBuddy.Entities.DTOs
         public PlayerSummaryDto? CreatedBy { get; set; }
         public TeamRefDto? Winner { get; set; }
         public List<int> MyTeamIds { get; set; } = new();
+        /// <summary>StadiumApproval: 0 gerekmiyor, 1 bekliyor, 2 onaylandı, 3 reddedildi.</summary>
+        public byte StadiumApproval { get; set; }
+        public string? StadiumRejectReason { get; set; }
+        /// <summary>Onay bekleyen takım kayıt istekleri (TeamCount'a dahil değil).</summary>
+        public int PendingTeamCount { get; set; }
+    }
+
+    /// <summary>Halısaha sahibinin gördüğü turnuva talebi.</summary>
+    public class TournamentStadiumRequestDto : TournamentSummaryDto
+    {
+        public string? Description { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     public class TournamentDetailDto : TournamentSummaryDto
@@ -41,6 +53,8 @@ namespace MatcBuddy.Entities.DTOs
         public int MemberCount { get; set; }
         public List<PlayerSummaryDto> Members { get; set; } = new();
         public bool IsMine { get; set; }
+        /// <summary>false = organizatör onayı bekleyen kayıt isteği.</summary>
+        public bool IsApproved { get; set; } = true;
     }
 
     public class TournamentFixtureDto

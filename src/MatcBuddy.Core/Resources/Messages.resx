@@ -774,11 +774,7 @@
     <comment>{0}: oyuncu, {1}: tesis, {2}: saha, {3}: başlangıç, {4}: süre (dk)</comment>
   </data>
   <data name="NOTIF_RESERVATION_TEAM_SQUAD_ADDED" xml:space="preserve">
-    <value>{0} seni takımın '{1}' maçının kadrosuna ekledi. Gelemeyeceksen maçtan ayrıl.</value>
-    <comment>{0}: ekleyen, {1}: maç adı</comment>
-  </data>
-  <data name="NOTIF_RESERVATION_TEAM_SQUAD_WAITLISTED" xml:space="preserve">
-    <value>{0} seni takımın '{1}' maçının kadrosuna ekledi; kadro dolu olduğu için yedek listesindesin. Gelemeyeceksen maçtan ayrıl.</value>
+    <value>{0} seni takımının '{1}' maçına davet etti. Kadroya girmek için daveti kabul et.</value>
     <comment>{0}: ekleyen, {1}: maç adı</comment>
   </data>
   <data name="NOTIF_RESERVATION_VENUE_REVIEW" xml:space="preserve">
@@ -1775,6 +1771,9 @@
   <data name="PARAMDESC_LEGAL_TERMSVERSION" xml:space="preserve">
     <value>Güncel kullanım koşulları / aydınlatma metni sürümü. Değişirse kullanıcılardan yeniden onay istenir.</value>
   </data>
+  <data name="MATCH_PLAYED_VENUE_LOCKED" xml:space="preserve">
+    <value>Anlaşmalı bir tesiste oynanmış geçmiş maç silinemez; tesisin kayıtlarında kalması gerekir.</value>
+  </data>
   <data name="MATCH_ORGANIZER_ONLY" xml:space="preserve">
     <value>Bu işlemi yalnızca maçı kuran yapabilir.</value>
   </data>
@@ -2216,5 +2215,78 @@
   </data>
   <data name="MSG_EMAIL_REMINDERS_OFF" xml:space="preserve">
     <value>E-posta hatırlatıcı kapatıldı.</value>
+  </data>
+  <data name="TOURNAMENT_STADIUM_APPROVAL_PENDING" xml:space="preserve">
+    <value>Halısaha sahibi turnuvayı henüz onaylamadı.</value>
+  </data>
+  <data name="TOURNAMENT_STADIUM_REJECTED" xml:space="preserve">
+    <value>Halısaha sahibi bu turnuvayı reddetti. Başka bir saha seçin ya da sahasız devam edin.</value>
+  </data>
+  <data name="TOURNAMENT_NOT_YOUR_STADIUM" xml:space="preserve">
+    <value>Bu turnuva sizin sahanızda değil.</value>
+  </data>
+  <data name="TOURNAMENT_STADIUM_NOT_PENDING" xml:space="preserve">
+    <value>Bu turnuva talebi zaten yanıtlanmış.</value>
+  </data>
+  <data name="TOURNAMENT_REJECT_REASON_TOO_LONG" xml:space="preserve">
+    <value>Gerekçe en fazla {0} karakter olabilir.</value>
+    <comment>{0}: en fazla karakter</comment>
+  </data>
+  <data name="TOURNAMENT_TEAM_RESPOND_FORBIDDEN" xml:space="preserve">
+    <value>Takım kayıt isteklerini yalnızca turnuvayı düzenleyen yanıtlayabilir.</value>
+  </data>
+  <data name="TOURNAMENT_TEAM_NOT_PENDING" xml:space="preserve">
+    <value>Bu takımın bekleyen bir kayıt isteği yok.</value>
+  </data>
+  <data name="TOURNAMENT_CHANGE_STADIUM_FORBIDDEN" xml:space="preserve">
+    <value>Sahayı yalnızca turnuvayı düzenleyen, kayıt açıkken değiştirebilir.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_CREATED_PENDING_STADIUM" xml:space="preserve">
+    <value>Turnuva oluşturuldu. Halısaha sahibinin onayı bekleniyor.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_TEAM_REQUEST_SENT" xml:space="preserve">
+    <value>Kayıt isteği gönderildi. Organizatör onaylayınca takımınız turnuvaya eklenecek.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_TEAM_APPROVED" xml:space="preserve">
+    <value>Takım turnuvaya kabul edildi.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_TEAM_REJECTED" xml:space="preserve">
+    <value>Kayıt isteği reddedildi.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_STADIUM_APPROVED" xml:space="preserve">
+    <value>Turnuva onaylandı.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_STADIUM_REJECTED" xml:space="preserve">
+    <value>Turnuva talebi reddedildi.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_STADIUM_CHANGED" xml:space="preserve">
+    <value>Turnuva sahası güncellendi.</value>
+  </data>
+  <data name="MSG_TOURNAMENT_STADIUM_CHANGED_PENDING" xml:space="preserve">
+    <value>Turnuva sahası güncellendi. Halısaha sahibinin onayı bekleniyor.</value>
+  </data>
+  <data name="NOTIF_TOURNAMENT_STADIUM_REQUEST" xml:space="preserve">
+    <value>{0}, '{1}' turnuvasını {2} sahanızda düzenlemek istiyor ({3:dd.MM.yyyy HH:mm}). Onayınız bekleniyor.</value>
+    <comment>{0}: organizatör, {1}: turnuva, {2}: saha, {3}: başlangıç (DateTime)</comment>
+  </data>
+  <data name="NOTIF_TOURNAMENT_STADIUM_APPROVED" xml:space="preserve">
+    <value>{0}, '{1}' turnuvanızı onayladı. Takım kayıtları açıldı.</value>
+    <comment>{0}: saha, {1}: turnuva</comment>
+  </data>
+  <data name="NOTIF_TOURNAMENT_STADIUM_REJECTED" xml:space="preserve">
+    <value>{0}, '{1}' turnuvanızı reddetti. {2}</value>
+    <comment>{0}: saha, {1}: turnuva, {2}: gerekçe (boş olabilir)</comment>
+  </data>
+  <data name="NOTIF_TOURNAMENT_TEAM_REQUEST" xml:space="preserve">
+    <value>{0} takımı '{1}' turnuvasına katılmak istiyor. Onayınız bekleniyor.</value>
+    <comment>{0}: takım, {1}: turnuva</comment>
+  </data>
+  <data name="NOTIF_TOURNAMENT_TEAM_APPROVED" xml:space="preserve">
+    <value>{0} takımı '{1}' turnuvasına kabul edildi.</value>
+    <comment>{0}: takım, {1}: turnuva</comment>
+  </data>
+  <data name="NOTIF_TOURNAMENT_TEAM_REJECTED" xml:space="preserve">
+    <value>{0} takımının '{1}' turnuvasına kayıt isteği reddedildi.</value>
+    <comment>{0}: takım, {1}: turnuva</comment>
   </data>
 </root>

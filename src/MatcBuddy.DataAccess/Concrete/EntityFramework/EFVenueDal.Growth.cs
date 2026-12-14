@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.Utilities.Results;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         /// <summary>Fırsat bildiriminin gideceği oyuncular: önce bu tesiste, sonra aynı ilçedeki tesislerde oynamış olanlar.</summary>
         private static List<int> DealAudience(MatcBuddyContext context, Stadium stadium)
         {
-            var since = DateTime.Now.AddDays(-P.Int(ParameterKeys.Venue.DealAudienceDays));
+            var since = TurkeyClock.Now.AddDays(-P.Int(ParameterKeys.Venue.DealAudienceDays));
             var max = P.Int(ParameterKeys.Venue.DealMaxRecipients);
             var nearby = context.Stadiums.AsNoTracking()
                 .Where(s => s.StadiumId != stadium.StadiumId && !s.IsExternal && s.City == stadium.City
@@ -43,7 +44,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
         private static int DealsSentToday(MatcBuddyContext context, int stadiumId)
         {
-            var today = DateTime.Today;
+            var today = TurkeyClock.Today;
             return context.Campaigns.AsNoTracking().Count(c => c.StadiumId == stadiumId && c.IsDeal && c.DealSentAt >= today);
         }
 
@@ -81,9 +82,9 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             var start = input.Start!.Value;
             var end = start.AddMinutes(input.DurationMinutes);
-            if (start <= DateTime.Now) return OperationResult<SlotDealResultDto>.BadRequest(ErrorCodes.Owner.DealNotFuture);
+            if (start <= TurkeyClock.Now) return OperationResult<SlotDealResultDto>.BadRequest(ErrorCodes.Owner.DealNotFuture);
             var maxDays = P.Int(ParameterKeys.Venue.DealMaxDaysAhead);
-            if (start > DateTime.Now.AddDays(maxDays)) return OperationResult<SlotDealResultDto>.BadRequest(ErrorCodes.Owner.DealTooFar, maxDays);
+            if (start > TurkeyClock.Now.AddDays(maxDays)) return OperationResult<SlotDealResultDto>.BadRequest(ErrorCodes.Owner.DealTooFar, maxDays);
             if (end.Date != start.Date && end != start.Date.AddDays(1))
                 return OperationResult<SlotDealResultDto>.BadRequest(ErrorCodes.Owner.DealCrossesMidnight);
             var limit = P.Int(ParameterKeys.Venue.DealMaxPerDay);
@@ -108,7 +109,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 DiscountPercent = input.DiscountPercent,
                 IsActive = true,
                 IsDeal = true,
-                DealSentAt = DateTime.Now,
+                DealSentAt = TurkeyClock.Now,
             };
             context.Campaigns.Add(campaign);
             context.SaveChanges();
@@ -168,14 +169,14 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             if (playerIds.Count == 0) return new();
             var badges = ReliabilityCore.Badges(context, playerIds);
-            var since = DateTime.Now.AddDays(-180);
+            var since = TurkeyClock.Now.AddDays(-180);
             var events = context.ReliabilityEvents.AsNoTracking()
                 .Where(e => playerIds.Contains(e.PlayerId))
                 .OrderByDescending(e => e.CreatedAt)
                 .Select(e => new { e.PlayerId, e.Type, e.ReversedAt, e.CreatedAt })
                 .Take(playerIds.Count * 60)
                 .ToList();
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var past = context.Matchs.AsNoTracking()
                 .Where(m => m.CreatedByPlayerId != null && playerIds.Contains(m.CreatedByPlayerId.Value)
                             && m.IsActive == MatchStatus.Approved && m.MatchDate < now && m.MatchDate >= since)

@@ -489,16 +489,22 @@ Yazma kuralları diğer işletme uç noktalarıyla aynıdır: tesis sahipliği k
 - **Haftalık seri (abone):** aktif serinin `NextDate`'ten itibaren henüz oluşmamış haftaları, son maçının süresiyle dolu sayılır (Availability, SaveMatch, SlotDeal, harici rezervasyon). Kapatma bloğu (bakım) yazılabilir; o hafta seri atlanır, kurucu ve işletme bilgilendirilir.
 - **Geç iptal:** kurucu onaylı rezervasyonu tesisin ücretsiz iptal süresi (`VenueSettings.FreeCancellationHours`) içinde silerse ya da maçtan çekilirse işletmeye bildirim gider; çekilmede `Matchs.LateCancelledAt` dolar. Oyunculara gösterilen iptal koşulu bu süreden üretilir.
 
-## 5. Takım kadrosu düzeltmesi (SaveMatch ve ClaimOpponent)
-Eski davranış: takım üyelerine sadece davet gidiyordu ve kadroda görünmüyorlardı. Yeni davranış:
-- `homeTeamId` verildiyse takımın **tüm üyeleri** (kurucu dahil) doğrudan maça eklenir: Status = Going, Side = 1, Confirmed = false; kurucu Confirmed = true.
-- `awayTeamId` verildiyse o takımın üyeleri de doğrudan eklenir: Going, Side = 2.
-- `ClaimOpponent` aynı şekilde talep eden takımın tüm üyelerini Side 2 olarak ekler.
-- Kapasite aşılırsa fazlası Waitlist olur (JoinedAt sırasıyla).
-- İşletme hesapları ve silinmiş hesaplar atlanır. Kurucuyu engelleyen ya da kurucunun engellediği oyuncular atlanmaz (takım üyeliği önceliklidir).
-- Eklenen her üyeye (kurucu hariç) bildirim gider: `MatchJoin` tipi, metin "X seni takımın 'Y' maçının kadrosuna ekledi. Gelemeyeceksen maçtan ayrıl." ve NotifyMatchUpdates tercihine uyulur.
-- Takım üyeleri için artık MatchInvite oluşturulmaz.
-- JoinedMatch aktivitesi sadece kurucu için yazılır; takım arkadaşları için yazılmaz (akış kalabalıklaşmasın).
+## 5. Takım kadrosu: davet ve onay (SaveMatch ve ClaimOpponent)
+Kimse rızası olmadan maç kadrosuna yazılmaz (2026-12 güncellemesi; önceki "tüm üyeler doğrudan Going" kuralı kaldırıldı):
+- Kurucu maça doğrudan girer: Going, Side = 1, Confirmed = true.
+- `homeTeamId` verildiyse takımın diğer üyelerine **taraf bilgili maç daveti** gider (`MatchInvite.Side = 1`).
+- `awayTeamId` verildiyse o takımın üyelerine de davet gider (`Side = 2`).
+- `ClaimOpponent`: talep eden oyuncu Deplasman tarafına girer; takımının diğer üyelerine `Side = 2` davet gider.
+- Daveti kabul eden oyuncu normal katılım kurallarıyla o tarafa yerleşir (taraf ya da maç doluysa yedek). Reddeden ya da yanıtlamayan kadroya girmez, ceza almaz.
+- Zaten kadroda (Going/Waitlist) olanlar ve bekleyen daveti olanlar atlanır; reddedilmiş eski davet yeniden açılır.
+- İşletme hesapları ve silinmiş hesaplar atlanır.
+- Davet edilenlere `MatchInvite` bildirimi gider: "X seni takımının 'Y' maçına davet etti. Kadroya girmek için daveti kabul et."
+- JoinedMatch aktivitesi davet kabul edilince yazılır.
+
+### Takım üyeliği
+- `POST /api/Team/SaveTeam`: kurucu takıma doğrudan girer, seçilen diğer oyunculara takım daveti (`TeamInvite`) gider. Dönüş: `{ success, message, teamId, invited }`.
+- `POST /api/Team/SaveTeamByPlayerId`: listeden çıkarılan üyeler takımdan çıkar, listedeki yeni oyunculara davet gider. Admin kadroyu doğrudan düzenler. Dönüş: `{ success, invited }`.
+- `POST /api/PlayerTeam/SavePLayerTeam`: admin dışında davet gönderir (`InviteToTeam` kuralları); kimse kendini bir takıma ekleyemez.
 
 ### Netleştirmeler
 - `GET /api/Owner/Calendar` öğelerinde `kind` alanı "match" ya da "block" metni olarak kalır. Blok öğelerinde blok türü ayrı bir `blockKind` alanında döner (0 = kapalı, 1 = harici rezervasyon); `customerName`, `customerPhone`, `price`, `isPaid` ve `note` de bu öğelerde yer alır.

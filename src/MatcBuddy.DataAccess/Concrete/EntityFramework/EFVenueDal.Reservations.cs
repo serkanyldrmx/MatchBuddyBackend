@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -36,12 +37,12 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (error != null) return Fail<bool>(error);
             if (match!.IsActive != MatchStatus.Approved)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.NotApproved);
-            if (match.MatchDate == null || match.MatchDate.Value <= DateTime.Now)
+            if (match.MatchDate == null || match.MatchDate.Value <= TurkeyClock.Now)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.CancelStarted);
 
             match.IsActive = MatchStatus.Rejected;
             match.RejectReason = reason;
-            match.CancelledAt = DateTime.Now;
+            match.CancelledAt = TurkeyClock.Now;
             MatchSeriesService.OnStatusChanged(context, match, MatchStatus.Rejected);
             var place = stadium?.StadiumName ?? Msg.GetDefault(MessageKeys.Reservation.LabelVenueFallback);
             NotifyReservationStatus(context, match, stadium, MatchStatus.Rejected, reason,
@@ -65,7 +66,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (error != null) return Fail<bool>(error);
             if (match!.IsActive != MatchStatus.Approved)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.PaymentOnlyApproved);
-            if (noShow == true && (match.MatchDate == null || match.MatchDate.Value > DateTime.Now))
+            if (noShow == true && (match.MatchDate == null || match.MatchDate.Value > TurkeyClock.Now))
                 return OperationResult<bool>.BadRequest(ErrorCodes.Reservation.NoShowBeforeStart);
 
             if (isPaid.HasValue) match.IsPaid = isPaid.Value;
@@ -88,7 +89,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         /// </summary>
         public static int ExpirePendingReservations()
         {
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var hours = P.Int(ParameterKeys.Booking.PendingExpiryHours);
             var createdBefore = now.AddHours(-hours);
             List<int> due;
@@ -120,7 +121,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var context = new MatcBuddyContext();
             using var transaction = context.Database.BeginTransaction();
             var match = LockMatch(context, matchId);
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             // Kilit alınana kadar işletme yanıtlamış olabilir
             if (match == null || match.IsActive != MatchStatus.Pending
                 || !VenueBookingRules.IsPendingExpired(match.MatchDate, match.CreatedAt, now, hours))
@@ -158,7 +159,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var stadium = context.Stadiums.AsNoTracking().FirstOrDefault(s => s.StadiumId == match.StadiumId);
             if (stadium?.OwnerPlayerId == null) return false;
             var hours = VenueRules.EffectiveSettings(context, stadium.StadiumId).FreeCancellationHours;
-            if (!VenueBookingRules.IsLateCancel(match.MatchDate, DateTime.Now, hours)) return false;
+            if (!VenueBookingRules.IsLateCancel(match.MatchDate, TurkeyClock.Now, hours)) return false;
 
             var actor = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == actorPlayerId);
             var text = Msg.GetDefault(deleted ? MessageKeys.Reservation.NotifLateCancelDeleted : MessageKeys.Reservation.NotifLateCancelLeft,
@@ -166,7 +167,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             // Silinen maçın bildirimi maça bağlanmaz (MatchId = null)
             NotificationWriter.Add(context, NotificationType.MatchRejection, text, deleted ? null : match.MatchId, stadium.StadiumId,
                 new[] { stadium.OwnerPlayerId.Value });
-            if (!deleted) match.LateCancelledAt = DateTime.Now;
+            if (!deleted) match.LateCancelledAt = TurkeyClock.Now;
             return true;
         }
     }

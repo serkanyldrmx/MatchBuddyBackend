@@ -22,6 +22,26 @@ namespace MatcBuddy.Api.Model
         public int TeamId { get; set; }
     }
 
+    public class RespondTournamentTeamModel
+    {
+        public int TournamentId { get; set; }
+        public int TeamId { get; set; }
+        public bool Approve { get; set; }
+    }
+
+    public class ChangeTournamentStadiumModel
+    {
+        public int TournamentId { get; set; }
+        public int? StadiumId { get; set; }
+    }
+
+    public class RespondTournamentStadiumModel
+    {
+        public int TournamentId { get; set; }
+        public bool Approve { get; set; }
+        public string? Reason { get; set; }
+    }
+
     public class SubmitFixtureResultModel
     {
         public int FixtureId { get; set; }

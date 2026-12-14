@@ -1386,6 +1386,10 @@ namespace MatcBuddy.DataAccess.Migrations
                     b.Property<DateTime?>("BannedUntil")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("City")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
@@ -2231,8 +2235,15 @@ namespace MatcBuddy.DataAccess.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<byte>("StadiumApproval")
+                        .HasColumnType("tinyint");
+
                     b.Property<int?>("StadiumId")
                         .HasColumnType("int");
+
+                    b.Property<string>("StadiumRejectReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("datetime");
@@ -2247,9 +2258,9 @@ namespace MatcBuddy.DataAccess.Migrations
 
                     b.HasIndex("CreatedByPlayerId");
 
-                    b.HasIndex("StadiumId");
-
                     b.HasIndex("WinnerTeamId");
+
+                    b.HasIndex("StadiumId", "StadiumApproval");
 
                     b.HasIndex("Status", "StartDate");
 
@@ -2315,6 +2326,9 @@ namespace MatcBuddy.DataAccess.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TournamentTeamId"));
+
+                    b.Property<bool>("IsApproved")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("JoinedAt")
                         .HasColumnType("datetime2");

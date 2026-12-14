@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Business.Abstract;
 using MatcBuddy.Business.Constants;
 using MatcBuddy.Core.Utilities.Results;
@@ -23,7 +24,7 @@ namespace MatcBuddy.Business.Concrete
 
         public IResult Add(Notification notification)
         {
-            notification.CreatedAt = DateTime.Now;
+            notification.CreatedAt = TurkeyClock.Now;
             _notificationDal.Add(notification);
             return new SuccessResult(Msg.Get(MessageKeys.Notification.Added));
         }

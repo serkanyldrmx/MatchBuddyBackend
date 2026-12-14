@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Business.Abstract;
 using MatcBuddy.Business.Constants;
 using MatcBuddy.Business.Security;
@@ -62,7 +63,7 @@ namespace MatcBuddy.Business.Concrete
             //iş Kodları
             //yetkisi varmı? 
 
-            //if (DateTime.Now.Hour == 22)
+            //if (TurkeyClock.Now.Hour == 22)
             //{
             //    return new ErrorDataResult<List<Player>>(Messages.MaintenanceTime);
             //}

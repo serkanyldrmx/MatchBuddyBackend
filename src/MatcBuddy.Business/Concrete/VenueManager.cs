@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Business.Abstract;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Business.Abstract;
 using MatcBuddy.Business.Constants;
 using MatcBuddy.Business.Security;
 using MatcBuddy.Core.Utilities.Results;
@@ -53,13 +54,13 @@ namespace MatcBuddy.Business.Concrete
         // ------------------------------------------------------------------ Oyuncu
 
         public List<VenueListItemDto> List(string? city, string? query, DateTime? date) =>
-            _venueDal.List(city, query, (date ?? DateTime.Today).Date);
+            _venueDal.List(city, query, (date ?? TurkeyClock.Today).Date);
 
         public OperationResult<VenueDetailDto> Detail(int stadiumId, int viewerId, bool isAdmin) =>
             _venueDal.Detail(stadiumId, viewerId, isAdmin);
 
         public OperationResult<AvailabilityDto> Availability(int stadiumId, DateTime? date, int viewerId, bool isAdmin) =>
-            _venueDal.Availability(stadiumId, (date ?? DateTime.Today).Date, viewerId, isAdmin);
+            _venueDal.Availability(stadiumId, (date ?? TurkeyClock.Today).Date, viewerId, isAdmin);
 
         public OperationResult<QuoteDto> Quote(QuoteInput input)
         {
@@ -125,9 +126,9 @@ namespace MatcBuddy.Business.Concrete
         private static AppError? CheckExternalWhen(DateTime? date, int? duration, decimal? price)
         {
             if (date == null) return AppError.Bad(ErrorCodes.External.DateRequired);
-            if (date.Value < DateTime.Now.AddMinutes(-5)) return AppError.Bad(ErrorCodes.External.PastDate);
+            if (date.Value < TurkeyClock.Now.AddMinutes(-5)) return AppError.Bad(ErrorCodes.External.PastDate);
             var maxDays = P.Int(ParameterKeys.Booking.DefaultMaxAdvanceDays);
-            if (date.Value > DateTime.Now.AddDays(maxDays)) return AppError.Bad(ErrorCodes.External.TooFarAhead, maxDays);
+            if (date.Value > TurkeyClock.Now.AddDays(maxDays)) return AppError.Bad(ErrorCodes.External.TooFarAhead, maxDays);
             if (duration.HasValue && !VenuePricing.AllowedDurations.Contains(duration.Value)) return AppError.Bad(ErrorCodes.Venue.InvalidDuration);
             if (price is < 0 or > ExternalMaxPrice) return AppError.Bad(ErrorCodes.External.InvalidPrice, ExternalMaxPrice);
             return null;
@@ -155,7 +156,7 @@ namespace MatcBuddy.Business.Concrete
             string? name = input.VenueName, address = input.Address, city = null, district = null, phone = input.Phone, location = input.Location;
             var err = CheckExternalVenue(ref name, ref address, ref city, ref district, ref phone, ref location, nameRequired: false)
                       ?? (input.MatchDate.HasValue || input.DurationMinutes.HasValue || input.TotalPrice.HasValue
-                          ? CheckExternalWhen(input.MatchDate ?? DateTime.Now.AddHours(1), input.DurationMinutes, input.TotalPrice)
+                          ? CheckExternalWhen(input.MatchDate ?? TurkeyClock.Now.AddHours(1), input.DurationMinutes, input.TotalPrice)
                           : null);
             if (err != null) return Bad<bool>(err);
             (input.VenueName, input.Address, input.Phone, input.Location) = (name, address, phone, location);
@@ -227,7 +228,7 @@ namespace MatcBuddy.Business.Concrete
 
         public OperationResult<OwnerCalendarDto> Calendar(int me, int stadiumId, DateTime? from, DateTime? to, bool includeSeries = false)
         {
-            var today = DateTime.Today;
+            var today = TurkeyClock.Today;
             var start = from ?? today.AddDays(-VenuePricing.DayIndex(today));
             var end = to ?? start.AddDays(7);
             if (end <= start) return Bad<OwnerCalendarDto>(ErrorCodes.Common.InvalidDateRange);
@@ -365,7 +366,7 @@ namespace MatcBuddy.Business.Concrete
 
         public OperationResult<List<SlotBlockDto>> Blocks(int me, int stadiumId, DateTime? from, DateTime? to)
         {
-            var start = from ?? DateTime.Today;
+            var start = from ?? TurkeyClock.Today;
             var end = to ?? start.AddDays(P.Int(ParameterKeys.Venue.BlockMaxDays));
             if (end <= start) return Bad<List<SlotBlockDto>>(ErrorCodes.Common.InvalidDateRange);
             return _venueDal.Blocks(me, stadiumId, start, end);
@@ -458,7 +459,7 @@ namespace MatcBuddy.Business.Concrete
             if (input == null) return Bad<int>(ErrorCodes.Venue.ExpenseInfoEmpty);
             if (input.StadiumId <= 0 && input.ExpenseId is not > 0) return Bad<int>(ErrorCodes.Venue.VenueMustBeSelected);
             if (input.Date == null) return Bad<int>(ErrorCodes.Venue.FieldMustBeEntered, L(MessageKeys.Venue.LabelDate));
-            if (input.Date.Value.Year < 2000 || input.Date.Value.Date > DateTime.Today.AddYears(1))
+            if (input.Date.Value.Year < 2000 || input.Date.Value.Date > TurkeyClock.Today.AddYears(1))
                 return Bad<int>(ErrorCodes.Venue.InvalidDate);
             var category = Clean(input.Category);
             var canonical = ExpenseCategories.All.FirstOrDefault(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase));
@@ -481,7 +482,7 @@ namespace MatcBuddy.Business.Concrete
 
         public OperationResult<OwnerFinanceDto> Finance(int me, int? stadiumId, int? year, int? month)
         {
-            var today = DateTime.Today;
+            var today = TurkeyClock.Today;
             var y = year ?? today.Year;
             var m = month ?? today.Month;
             if (y < 2000 || y > 2100) return Bad<OwnerFinanceDto>(ErrorCodes.Venue.InvalidYear);

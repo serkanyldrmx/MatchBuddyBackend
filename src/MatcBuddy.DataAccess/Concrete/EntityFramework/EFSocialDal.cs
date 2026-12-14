@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.Utilities.Results;
+using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -118,7 +119,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return OperationResult<bool>.Ok(followsMe, Msg.Get(MessageKeys.Social.AlreadyFollowing));
             }
 
-            context.Follows.Add(new Follow { FollowerId = me, FolloweeId = targetPlayerId, CreatedAt = DateTime.Now });
+            context.Follows.Add(new Follow { FollowerId = me, FolloweeId = targetPlayerId, CreatedAt = TurkeyClock.Now });
             ParticipationCore.AddActivity(context, ActivityType.Followed, me, targetPlayerId: targetPlayerId);
 
             var actor = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == me);
@@ -336,7 +337,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             if (!context.Blocks.Any(b => b.BlockerId == me && b.BlockedId == targetPlayerId))
             {
-                context.Blocks.Add(new Block { BlockerId = me, BlockedId = targetPlayerId, CreatedAt = DateTime.Now });
+                context.Blocks.Add(new Block { BlockerId = me, BlockedId = targetPlayerId, CreatedAt = TurkeyClock.Now });
                 context.SaveChanges();
             }
 
@@ -346,7 +347,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .ExecuteDelete();
 
             // Aralarındaki bekleyen davetler iptal (red)
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             context.MatchInvites
                 .Where(i => i.Status == InviteStatus.Pending &&
                             ((i.InviterId == me && i.InviteeId == targetPlayerId) || (i.InviterId == targetPlayerId && i.InviteeId == me)))
@@ -393,7 +394,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Reason = reason,
                 Details = details,
                 Status = ReportStatus.New,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             });
             context.SaveChanges();
             return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Social.ReportReceived));
@@ -624,7 +625,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (player == null) return false;
 
             // Gelecek maçlardaki katılımlar Leave mantığıyla bırakılır (yedekten yükseltme dahil)
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var futureMatchIds = (from p in context.MatchParticipants
                                   join m in context.Matchs on p.MatchId equals m.MatchId
                                   where p.PlayerId == playerId
@@ -657,6 +658,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             player.Email = string.Empty;
             player.PhoneNumber = string.Empty;
             player.Address = string.Empty;
+            player.City = null;
             player.ProfilePictureUrl = null;
             player.ProfileMediaId = null; // medya dosyaları API katmanında (MediaService) silinir
             player.Password = randomPasswordHash;

@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using System.Globalization;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
@@ -91,7 +92,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             if (expense == null)
             {
-                expense = new VenueExpense { CreatedAt = DateTime.Now };
+                expense = new VenueExpense { CreatedAt = TurkeyClock.Now };
                 context.VenueExpenses.Add(expense);
             }
             expense.StadiumId = stadiumId;
@@ -156,7 +157,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .Select(e => new VenueFinance.FinanceExpense(e.ExpenseId, e.Date, e.Category, e.Amount, e.Description))
                 .ToList();
 
-            return OperationResult<OwnerFinanceDto>.Ok(VenueFinance.Build(year, month, DateTime.Now, matches, bookings, expenses,
+            return OperationResult<OwnerFinanceDto>.Ok(VenueFinance.Build(year, month, TurkeyClock.Now, matches, bookings, expenses,
                 pitches.Select(p => new VenueFinance.FinancePitch(p.PitchId, p.Name)).ToList()));
         }
     }

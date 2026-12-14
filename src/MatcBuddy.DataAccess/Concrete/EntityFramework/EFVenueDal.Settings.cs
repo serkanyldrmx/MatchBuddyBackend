@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -46,7 +47,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             row.MinBookingNoticeHours = input.MinBookingNoticeHours;
             row.FreeCancellationHours = input.FreeCancellationHours;
             row.MaxAdvanceBookingDays = input.MaxAdvanceBookingDays;
-            row.UpdatedAt = DateTime.Now;
+            row.UpdatedAt = TurkeyClock.Now;
             row.UpdatedByPlayerId = me;
             context.SaveChanges();
             return OperationResult<VenueSettingsDto>.Ok(SettingsDto(context, input.StadiumId), Msg.Get(MessageKeys.Common.Saved));

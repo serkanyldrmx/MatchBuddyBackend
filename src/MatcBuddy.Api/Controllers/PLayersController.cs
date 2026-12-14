@@ -122,6 +122,7 @@ namespace MatcBuddy.Api.Controllers
                 Weight = playerData.Weight,
                 UserScore = 0, // Puan kullanıcı tarafından belirlenemez
                 Address = playerData.Address,
+                City = CleanCity(playerData.City),
                 Age = playerData.Age,
                 Email = playerData.Email,
                 PhoneNumber = PhoneNumbers.Normalize(playerData.PhoneNumber) ?? string.Empty, // isteğe bağlı (sütun boş metin tutar)
@@ -227,6 +228,7 @@ namespace MatcBuddy.Api.Controllers
             existingPlayer.Size = playerData.Size;
             existingPlayer.Weight = playerData.Weight;
             existingPlayer.Address = playerData.Address;
+            existingPlayer.City = CleanCity(playerData.City);
             existingPlayer.Age = playerData.Age;
             // E-posta değişirse doğrulama sıfırlanır ve yeni adrese kod gönderilir
             var emailChanged = !string.Equals((existingPlayer.Email ?? string.Empty).Trim(), (playerData.Email ?? string.Empty).Trim(),
@@ -326,6 +328,14 @@ namespace MatcBuddy.Api.Controllers
                 return Forbid();
             }
             return _playerService.AISortByPlayer(playerId).Data;
+        }
+
+        /// <summary>İl: boşsa null, en fazla 60 karakter.</summary>
+        private static string? CleanCity(string? city)
+        {
+            var c = city?.Trim();
+            if (string.IsNullOrEmpty(c)) return null;
+            return c.Length > 60 ? c.Substring(0, 60) : c;
         }
     }
 }

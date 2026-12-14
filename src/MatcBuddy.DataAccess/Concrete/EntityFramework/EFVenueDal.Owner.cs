@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
@@ -18,7 +19,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             if (write)
             {
                 var owner = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == me);
-                if (!VenueRules.MembershipActive(owner, DateTime.Now)) return AppError.Forbidden(VenueRules.MembershipInactive);
+                if (!VenueRules.MembershipActive(owner, TurkeyClock.Now)) return AppError.Forbidden(VenueRules.MembershipInactive);
             }
             return null;
         }
@@ -44,7 +45,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             using var context = new MatcBuddyContext();
             var owner = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == me);
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var stadiums = context.Stadiums.AsNoTracking().Where(s => s.OwnerPlayerId == me).OrderBy(s => s.StadiumId).ToList();
             var ids = stadiums.Select(s => s.StadiumId).ToList();
             var covers = VenueRules.CoverUrls(context, ids);
@@ -163,8 +164,8 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var (ids, error) = ScopeIds(context, me, stadiumId);
             if (error != null) return Fail<OwnerDashboardDto>(error);
 
-            var now = DateTime.Now;
-            var today = DateTime.Today;
+            var now = TurkeyClock.Now;
+            var today = TurkeyClock.Today;
             var weekStart = today.AddDays(-VenuePricing.DayIndex(today));
             var weekEnd = weekStart.AddDays(7);
 
@@ -234,7 +235,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 .OrderBy(p => p.Name).ThenBy(p => p.PitchId).ToList();
             var pitchIds = pitches.Select(p => p.PitchId).ToList();
 
-            var lower = from.AddHours(-2);
+            var lower = from.AddMinutes(-VenuePricing.MaxDurationMinutes);
             var matches = context.Matchs.AsNoTracking()
                 .Where(m => m.PitchId != null && pitchIds.Contains(m.PitchId.Value) && m.MatchDate >= lower && m.MatchDate < to)
                 .ToList()
@@ -451,7 +452,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var g = Guard(context, me, StadiumOf(context, pitch.StadiumId), true);
             if (g != null) return Fail<bool>(g);
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             if (context.Matchs.Any(m => m.PitchId == pitchId && m.MatchDate >= now
                                         && (m.IsActive == MatchStatus.Pending || m.IsActive == MatchStatus.Approved)))
                 return OperationResult<bool>.BadRequest(ErrorCodes.Owner.PitchHasReservations);
@@ -812,7 +813,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var g = Guard(context, me, StadiumOf(context, review.StadiumId), true);
             if (g != null) return Fail<bool>(g);
             review.OwnerReply = reply;
-            review.RepliedAt = DateTime.Now;
+            review.RepliedAt = TurkeyClock.Now;
             context.SaveChanges();
             return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Owner.ReviewReplySaved));
         }

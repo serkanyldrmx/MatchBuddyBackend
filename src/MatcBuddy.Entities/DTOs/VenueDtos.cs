@@ -295,6 +295,8 @@ namespace MatcBuddy.Entities.DTOs
         public string? CancellationPolicy { get; set; }
         // Harici (anlaşmasız) saha: tesis sayfası yok; adres / telefon / konum burada
         public bool IsExternal { get; set; }
+        /// <summary>Harici saha gerçek bir tesise bağlandı: maç platform dışında ayarlandı ama saha artık tesis sayfası olan bir tesis.</summary>
+        public bool IsLinked { get; set; }
         public string? Address { get; set; }
         public string? City { get; set; }
         public string? District { get; set; }

@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Business.Abstract;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Business.Abstract;
 using MatcBuddy.Business.Email;
 using MatcBuddy.Core.Messaging;
 using MatcBuddy.Core.Utilities.Results;
@@ -53,7 +54,7 @@ namespace MatcBuddy.Business.Concrete
                 if (t == null || !Legacy.TryGetValue(d.Key, out var old) || t.Body.Replace("\r\n", "\n") != old.body) continue;
                 t.Body = d.Body;
                 if (t.Subject == old.subject) t.Subject = d.Subject;
-                t.UpdatedAt = DateTime.Now;
+                t.UpdatedAt = TurkeyClock.Now;
                 _dal.SaveTemplate(t);
             }
         }
@@ -72,7 +73,7 @@ namespace MatcBuddy.Business.Concrete
                 ButtonUrl = "{{site}}/home",
                 IsSystem = true,
                 IsActive = true,
-                UpdatedAt = DateTime.Now,
+                UpdatedAt = TurkeyClock.Now,
             },
             new EmailTemplate
             {
@@ -84,7 +85,7 @@ namespace MatcBuddy.Business.Concrete
                 ButtonUrl = "{{link}}",
                 IsSystem = true,
                 IsActive = true,
-                UpdatedAt = DateTime.Now,
+                UpdatedAt = TurkeyClock.Now,
             },
         };
 
@@ -155,7 +156,7 @@ namespace MatcBuddy.Business.Concrete
             t.ButtonText = buttonText;
             t.ButtonUrl = buttonUrl;
             t.IsActive = input.IsActive;
-            t.UpdatedAt = DateTime.Now;
+            t.UpdatedAt = TurkeyClock.Now;
             _dal.SaveTemplate(t);
             return OperationResult<int>.Ok(t.EmailTemplateId, Msg.Get(MessageKeys.Common.Updated));
         }
@@ -209,7 +210,7 @@ namespace MatcBuddy.Business.Concrete
                 return OperationResult<int>.FieldError("audience", ErrorCodes.Validation.InvalidValue, input.Audience, "audience");
             if (input.RepeatDays is int r && r is not (7 or 30))
                 return OperationResult<int>.FieldError("repeatDays", ErrorCodes.Validation.InvalidValue, r, "repeatDays");
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var when = input.ScheduledAt ?? now;
             if (when < now.AddMinutes(-5) || when > now.AddDays(180))
                 return OperationResult<int>.FieldError("scheduledAt", ErrorCodes.Email.InvalidSchedule);
@@ -262,7 +263,7 @@ namespace MatcBuddy.Business.Concrete
         {
             var v = EmailLayout.PersonValues(p?.PlayerName, p?.PlayerSurname, p?.UserName, Site);
             v["mac"] = "Çarşamba akşam maçı";
-            v["tarih"] = DateTime.Now.AddDays(2).ToString("dd.MM.yyyy");
+            v["tarih"] = TurkeyClock.Now.AddDays(2).ToString("dd.MM.yyyy");
             v["saat"] = "21:00";
             v["saha"] = "Yeşil Vadi Halı Saha";
             v["adres"] = "Kadıköy, İstanbul";
@@ -342,7 +343,7 @@ namespace MatcBuddy.Business.Concrete
 
         public int RunDue()
         {
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var sent = 0;
             EnsureSystemTemplates();
 

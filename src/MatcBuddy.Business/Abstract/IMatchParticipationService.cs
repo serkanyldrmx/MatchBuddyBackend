@@ -31,7 +31,7 @@ namespace MatcBuddy.Business.Abstract
         IDataResult<PlayerStatsDto?> GetPlayerStats(int playerId);
         IDataResult<List<LeaderboardRowDto>> GetLeaderboard(int top, int viewerPlayerId);
         IDataResult<List<CalendarItemDto>> GetMyCalendar(int playerId, DateTime? from, DateTime? to);
-        IResult DeleteMatch(int matchId, int? actorPlayerId = null);
+        IResult DeleteMatch(int matchId, int? actorPlayerId = null, bool isAdmin = false);
 
         int SendDueReminders();
     }

@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Business.Abstract;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
@@ -173,7 +174,7 @@ namespace MatcBuddy.Business.Concrete
         // Varsayılan aralık: bu ayın başından 2 ay sonrasına kadar
         public IDataResult<List<CalendarItemDto>> GetMyCalendar(int playerId, DateTime? from, DateTime? to)
         {
-            var start = from ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            var start = from ?? new DateTime(TurkeyClock.Now.Year, TurkeyClock.Now.Month, 1);
             var end = to ?? start.AddMonths(2);
             if (end < start)
             {
@@ -182,8 +183,11 @@ namespace MatcBuddy.Business.Concrete
             return new SuccessDataResult<List<CalendarItemDto>>(_participationDal.GetMyCalendar(playerId, start, end));
         }
 
-        public IResult DeleteMatch(int matchId, int? actorPlayerId = null)
+        public IResult DeleteMatch(int matchId, int? actorPlayerId = null, bool isAdmin = false)
         {
+            // Anlaşmalı tesiste oynanmış maç tesisin geçmişinde (finans, yorumlar) kalır; başka sahadaki maç silinebilir
+            if (!isAdmin && _participationDal.IsPlayedVenueMatch(matchId))
+                return new ErrorResult(ErrorCodes.Match.PlayedVenueMatchLocked);
             return _participationDal.DeleteMatch(matchId, actorPlayerId)
                 ? new SuccessResult(Msg.Get(MessageKeys.Match.Deleted))
                 : new ErrorResult(ErrorCodes.Match.NotFound);

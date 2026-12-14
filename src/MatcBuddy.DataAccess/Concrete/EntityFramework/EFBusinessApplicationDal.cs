@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Core.DataAccess.EntityFramework;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Core.DataAccess.EntityFramework;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public bool RecentlyApplied(string phone)
         {
             using var context = new MatcBuddyContext();
-            var since = DateTime.Now.AddHours(-24);
+            var since = TurkeyClock.Now.AddHours(-24);
             return context.BusinessApplications.Any(a => a.Phone == phone && a.CreatedAt >= since);
         }
 

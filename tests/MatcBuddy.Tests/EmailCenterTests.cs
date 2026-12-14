@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Business.Concrete;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Business.Concrete;
 using MatcBuddy.Business.Email;
 using MatcBuddy.Core.Errors;
 using MatcBuddy.Core.Messaging;
@@ -128,9 +129,9 @@ public class EmailCenterTests
     {
         var dal = new FakeDal();
         var q = new Queue();
-        dal.Due.Add(new DueEmailReminder { ReminderId = 9, MinutesBefore = 60, Email = "x@y.com", Name = "Can", MatchId = 3, MatchName = "Salı maçı", MatchDate = DateTime.Now.AddMinutes(60) });
+        dal.Due.Add(new DueEmailReminder { ReminderId = 9, MinutesBefore = 60, Email = "x@y.com", Name = "Can", MatchId = 3, MatchName = "Salı maçı", MatchDate = TurkeyClock.Now.AddMinutes(60) });
         dal.People.AddRange(Enumerable.Range(1, 3).Select(i => new EmailRecipient { PlayerId = i, Email = $"p{i}@x.com", Name = $"P{i}" }));
-        var start = DateTime.Now.AddMinutes(-1);
+        var start = TurkeyClock.Now.AddMinutes(-1);
         dal.CampaignsList.Add(new EmailCampaign { EmailCampaignId = 1, Subject = "Merhaba {{ad}}", Body = "Duyuru", Audience = EmailAudience.ConsentedPlayers, ScheduledAt = start, RepeatDays = 7 });
 
         var m = new EmailCenterManager(dal, q, new Links());
@@ -139,7 +140,7 @@ public class EmailCenterTests
         Assert.Contains(q.Emails, e => e.Subject == "Merhaba P2" && e.TextBody.Contains("Unsubscribe"));
         var c = dal.CampaignsList[0];
         Assert.Equal(EmailCampaignStatus.Scheduled, c.Status);
-        Assert.True(c.ScheduledAt > DateTime.Now.AddDays(6));
+        Assert.True(c.ScheduledAt > TurkeyClock.Now.AddDays(6));
         Assert.Equal(3, c.SentCount);
 
         q.Emails.Clear();

@@ -25,6 +25,8 @@ namespace MatcBuddy.Entities.Entity
         ReservationRequest = 13,
         VenueReview = 14,
         SlotDeal = 15,
-        MatchUpdated = 16
+        MatchUpdated = 16,
+        /// <summary>Halısaha sahibine: sahasında turnuva düzenlenmek isteniyor (onay bekliyor).</summary>
+        TournamentStadiumRequest = 17
     }
 }

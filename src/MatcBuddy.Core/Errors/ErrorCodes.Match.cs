@@ -6,6 +6,7 @@ namespace MatcBuddy.Core.Errors
         {
             public const string OwnerCannotJoin = "MATCH_OWNER_CANNOT_JOIN";
             public const string OrganizerOnly = "MATCH_ORGANIZER_ONLY";
+            public const string PlayedVenueMatchLocked = "MATCH_PLAYED_VENUE_LOCKED";
             public const string BalancePlayerCount = "MATCH_BALANCE_PLAYER_COUNT";   // {0} en az, {1} en fazla
             public const string OwnerCannotCreate = "MATCH_OWNER_CANNOT_CREATE";
             public const string SideFull = "MATCH_SIDE_FULL";

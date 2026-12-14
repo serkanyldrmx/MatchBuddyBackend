@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,7 +41,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 Delta = delta,
                 ReasonCode = reasonCode,
                 Note = note,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.ReliabilityEvents.Add(e);
             return e;
@@ -115,7 +116,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         {
             var window = P.Int(ParameterKeys.Reliability.NoShowMarkWindowHours);
             var bonus = P.Int(ParameterKeys.Reliability.AttendBonus);
-            var cutoff = DateTime.Now.AddHours(-window);
+            var cutoff = TurkeyClock.Now.AddHours(-window);
 
             var matches = context.Matchs
                 .Where(m => m.ReliabilitySettledAt == null && m.IsActive != ParticipationCore.RejectedStatus
@@ -144,7 +145,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     e.CreatedAt = m.MatchDate!.Value.AddMinutes(Math.Max(m.DurationMinutes, 0));
                     touched.Add(p.PlayerId);
                 }
-                m.ReliabilitySettledAt = DateTime.Now;
+                m.ReliabilitySettledAt = TurkeyClock.Now;
             }
             context.SaveChanges();
             foreach (var id in touched) Recompute(context, id);

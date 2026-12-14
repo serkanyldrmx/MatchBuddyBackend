@@ -1,4 +1,5 @@
-﻿using MatcBuddy.DataAccess.Abstract;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -98,7 +99,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     return players.Where(p => p.Role == PlayerRoles.Player);
                 case EmailAudience.VenueCustomers:
                     if (ownerPlayerId == null) return players.Where(p => false);
-                    var since = DateTime.Now.AddDays(-365);
+                    var since = TurkeyClock.Now.AddDays(-365);
                     var stadiumIds = context.Stadiums.Where(s => s.OwnerPlayerId == ownerPlayerId).Select(s => s.StadiumId);
                     var customerIds = from mp in context.MatchParticipants
                                       join m in context.Matchs on mp.MatchId equals m.MatchId
@@ -167,7 +168,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     MatchId = matchId,
                     PlayerId = playerId,
                     MinutesBefore = m,
-                    CreatedAt = DateTime.Now,
+                    CreatedAt = TurkeyClock.Now,
                 });
             }
             context.SaveChanges();

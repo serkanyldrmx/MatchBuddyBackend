@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.DataAccess.Abstract;
 using MatcBuddy.Entities.DTOs;
@@ -22,7 +23,11 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public List<TournamentSummaryDto> List(int me, byte? status)
         {
             using var context = new MatcBuddyContext();
-            var query = context.Tournaments.AsNoTracking();
+            // Saha onayı beklenen / reddedilen turnuvalar yalnızca düzenleyene listelenir
+            var query = context.Tournaments.AsNoTracking()
+                .Where(t => t.StadiumApproval == StadiumApproval.NotRequired
+                         || t.StadiumApproval == StadiumApproval.Approved
+                         || t.CreatedByPlayerId == me);
             if (status.HasValue) query = query.Where(t => t.Status == status.Value);
 
             // Önce devam eden, sonra kayıt açık, sonra tamamlanan; her grupta StartDate'e göre
@@ -47,11 +52,19 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             dto.Description = t.Description;
             dto.CanManage = CanManage(t, me, isAdmin);
 
-            var registrations = context.TournamentTeams.AsNoTracking()
+            var registrationRows = context.TournamentTeams.AsNoTracking()
                 .Where(x => x.TournamentId == tournamentId)
                 .OrderBy(x => x.JoinedAt).ThenBy(x => x.TournamentTeamId)
-                .Select(x => x.TeamId)
+                .Select(x => new { x.TeamId, x.IsApproved })
                 .ToList();
+            var myTeams = MyTeamIds(context, me);
+            // Bekleyen istekleri yalnızca düzenleyen ve isteği yapan takımın üyeleri görür
+            var visibleRows = registrationRows
+                .Where(r => r.IsApproved || dto.CanManage || myTeams.Contains(r.TeamId))
+                .ToList();
+            var pendingIds = registrationRows.Where(r => !r.IsApproved).Select(r => r.TeamId).ToHashSet();
+            var registrations = visibleRows.Select(r => r.TeamId).ToList();
+            var approvedIds = registrationRows.Where(r => r.IsApproved).Select(r => r.TeamId).ToList();
 
             var fixtures = context.TournamentFixtures.AsNoTracking()
                 .Where(f => f.TournamentId == tournamentId)
@@ -80,8 +93,6 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                           .GroupBy(x => x.TeamId)
                           .ToDictionary(g => g.Key, g => g.Select(x => x.Player).DistinctBy(p => p.PlayerId).ToList());
 
-            var myTeams = MyTeamIds(context, me);
-
             dto.Teams = registrations.Select(id =>
             {
                 members.TryGetValue(id, out var list);
@@ -93,6 +104,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                     MemberCount = list.Count,
                     Members = list.Take(MembersPreview).Select(PlayerSummaryDto.FromPlayer).ToList(),
                     IsMine = myTeams.Contains(id),
+                    IsApproved = !pendingIds.Contains(id),
                 };
             }).ToList();
 
@@ -111,13 +123,13 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             }).ToList();
 
             dto.Standings = t.Format == TournamentFormat.League
-                ? TournamentScheduler.Standings(registrations.Select(id => Ref(id)!), fixtures)
+                ? TournamentScheduler.Standings(approvedIds.Select(id => Ref(id)!), fixtures)
                 : new List<StandingRowDto>();
             dto.RoundCount = TournamentScheduler.RoundCount(fixtures);
 
-            if (t.Status == TournamentStatus.Registration)
+            if (t.Status == TournamentStatus.Registration && StadiumApproval.IsCleared(t.StadiumApproval))
             {
-                var registered = registrations.ToHashSet();
+                var registered = registrationRows.Select(r => r.TeamId).ToHashSet();
                 dto.MyEligibleTeams = context.Teams.AsNoTracking()
                     .Where(x => myTeams.Contains(x.TeamId))
                     .OrderBy(x => x.TeamName).ThenBy(x => x.TeamId)
@@ -138,7 +150,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
 
             var registrations = context.TournamentTeams.AsNoTracking()
                 .Where(x => ids.Contains(x.TournamentId))
-                .Select(x => new { x.TournamentId, x.TeamId })
+                .Select(x => new { x.TournamentId, x.TeamId, x.IsApproved })
                 .ToList();
 
             var stadiumIds = tournaments.Where(t => t.StadiumId.HasValue).Select(t => t.StadiumId!.Value).Distinct().ToList();
@@ -166,14 +178,18 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             return tournaments.Select(t =>
             {
                 var dto = factory(t, me);
-                var teams = registrations.Where(r => r.TournamentId == t.TournamentId).Select(r => r.TeamId).ToList();
+                var rows = registrations.Where(r => r.TournamentId == t.TournamentId).ToList();
+                var teams = rows.Select(r => r.TeamId).ToList();
                 dto.TournamentId = t.TournamentId;
                 dto.Name = t.Name;
                 dto.Format = t.Format;
                 dto.Status = t.Status;
                 dto.StartDate = t.StartDate;
                 dto.MaxTeams = t.MaxTeams;
-                dto.TeamCount = teams.Count;
+                dto.TeamCount = rows.Count(r => r.IsApproved);
+                dto.PendingTeamCount = rows.Count(r => !r.IsApproved);
+                dto.StadiumApproval = t.StadiumApproval;
+                dto.StadiumRejectReason = t.StadiumRejectReason;
                 dto.Stadium = t.StadiumId is int sid && stadiums.TryGetValue(sid, out var sn)
                     ? new TournamentStadiumDto { StadiumId = sid, StadiumName = sn }
                     : null;
@@ -204,8 +220,12 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             using var context = new MatcBuddyContext();
             using var transaction = context.Database.BeginTransaction();
 
-            if (input.StadiumId.HasValue && !context.Stadiums.Any(s => s.StadiumId == input.StadiumId.Value))
-                return OperationResult<int>.NotFound(ErrorCodes.Tournament.StadiumNotFound);
+            Stadium? stadium = null;
+            if (input.StadiumId.HasValue)
+            {
+                stadium = context.Stadiums.AsNoTracking().FirstOrDefault(s => s.StadiumId == input.StadiumId.Value);
+                if (stadium == null) return OperationResult<int>.NotFound(ErrorCodes.Tournament.StadiumNotFound);
+            }
 
             var tournament = new Tournament
             {
@@ -216,14 +236,134 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 StartDate = input.StartDate!.Value,
                 MaxTeams = input.MaxTeams,
                 StadiumId = input.StadiumId,
+                StadiumApproval = ApprovalFor(stadium, me),
                 CreatedByPlayerId = me,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             };
             context.Tournaments.Add(tournament);
             context.SaveChanges();
+
+            var pending = tournament.StadiumApproval == StadiumApproval.Pending;
+            if (pending) NotifyStadiumOwner(context, tournament, stadium!, me);
+
+            context.SaveChanges();
             transaction.Commit();
-            return OperationResult<int>.Ok(tournament.TournamentId, Msg.Get(MessageKeys.Tournament.Created));
+            return OperationResult<int>.Ok(tournament.TournamentId,
+                Msg.Get(pending ? MessageKeys.Tournament.CreatedPendingStadium : MessageKeys.Tournament.Created));
         }
+
+        /// <summary>Sahibi olan (partner) bir sahada, sahibi dışında biri düzenliyorsa onay gerekir.</summary>
+        private static byte ApprovalFor(Stadium? stadium, int me) =>
+            stadium?.OwnerPlayerId is int owner && owner != me ? StadiumApproval.Pending : StadiumApproval.NotRequired;
+
+        private static void NotifyStadiumOwner(MatcBuddyContext context, Tournament t, Stadium stadium, int me)
+        {
+            var organizer = context.Players.AsNoTracking().FirstOrDefault(p => p.PlayerId == me);
+            NotificationWriter.Add(context, NotificationType.TournamentStadiumRequest,
+                Msg.GetDefault(MessageKeys.Tournament.NotifStadiumRequest,
+                    ParticipationCore.DisplayName(organizer), t.Name, stadium.StadiumName, t.StartDate),
+                null, stadium.StadiumId, new[] { stadium.OwnerPlayerId!.Value });
+        }
+
+        public OperationResult<bool> ChangeStadium(int me, bool isAdmin, int tournamentId, int? stadiumId)
+        {
+            using var context = new MatcBuddyContext();
+            using var transaction = context.Database.BeginTransaction();
+
+            var t = LockTournament(context, tournamentId);
+            if (t == null) return OperationResult<bool>.NotFound(TournamentNotFound);
+            if (!CanManage(t, me, isAdmin) || t.Status != TournamentStatus.Registration)
+                return OperationResult<bool>.Forbidden(ErrorCodes.Tournament.ChangeStadiumForbidden);
+
+            Stadium? stadium = null;
+            if (stadiumId.HasValue)
+            {
+                stadium = context.Stadiums.AsNoTracking().FirstOrDefault(s => s.StadiumId == stadiumId.Value);
+                if (stadium == null) return OperationResult<bool>.NotFound(ErrorCodes.Tournament.StadiumNotFound);
+            }
+
+            // Aynı sahaya ve onaylı/gerekmiyor durumundaysa değişiklik yok
+            if (t.StadiumId == stadiumId && StadiumApproval.IsCleared(t.StadiumApproval))
+                return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Tournament.StadiumChanged));
+
+            t.StadiumId = stadiumId;
+            t.StadiumApproval = ApprovalFor(stadium, t.CreatedByPlayerId);
+            t.StadiumRejectReason = null;
+            var pending = t.StadiumApproval == StadiumApproval.Pending;
+            if (pending) NotifyStadiumOwner(context, t, stadium!, t.CreatedByPlayerId);
+
+            context.SaveChanges();
+            transaction.Commit();
+            return OperationResult<bool>.Ok(true,
+                Msg.Get(pending ? MessageKeys.Tournament.StadiumChangedPending : MessageKeys.Tournament.StadiumChanged));
+        }
+
+        // ------------------------------------------------------------------ Halısaha sahibi onayı
+
+        public List<TournamentStadiumRequestDto> StadiumRequests(int me, byte? approval)
+        {
+            using var context = new MatcBuddyContext();
+            var myStadiums = context.Stadiums.AsNoTracking().Where(s => s.OwnerPlayerId == me).Select(s => s.StadiumId).ToList();
+            var query = context.Tournaments.AsNoTracking()
+                .Where(t => t.StadiumId.HasValue && myStadiums.Contains(t.StadiumId.Value)
+                         && t.StadiumApproval != StadiumApproval.NotRequired);
+            if (approval.HasValue) query = query.Where(t => t.StadiumApproval == approval.Value);
+
+            var tournaments = query
+                .OrderBy(t => t.StadiumApproval == StadiumApproval.Pending ? 0 : 1)
+                .ThenBy(t => t.StartDate)
+                .ThenBy(t => t.TournamentId)
+                .ToList();
+
+            return BuildSummaries(context, me, tournaments, (t, _) => new TournamentStadiumRequestDto
+                {
+                    Description = t.Description,
+                    CreatedAt = t.CreatedAt,
+                })
+                .Cast<TournamentStadiumRequestDto>()
+                .ToList();
+        }
+
+        public OperationResult<bool> RespondStadium(int me, int tournamentId, bool approve, string? reason)
+        {
+            reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+            if (reason != null && reason.Length > MaxRejectReason)
+                return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.RejectReasonTooLong, MaxRejectReason);
+
+            using var context = new MatcBuddyContext();
+            using var transaction = context.Database.BeginTransaction();
+
+            var t = LockTournament(context, tournamentId);
+            if (t == null) return OperationResult<bool>.NotFound(TournamentNotFound);
+            var stadium = t.StadiumId is int sid ? context.Stadiums.AsNoTracking().FirstOrDefault(s => s.StadiumId == sid) : null;
+            if (stadium == null || stadium.OwnerPlayerId != me)
+                return OperationResult<bool>.Forbidden(ErrorCodes.Tournament.NotYourStadium);
+            if (t.StadiumApproval != StadiumApproval.Pending || t.Status != TournamentStatus.Registration)
+                return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.StadiumNotPending);
+
+            t.StadiumApproval = approve ? StadiumApproval.Approved : StadiumApproval.Rejected;
+            t.StadiumRejectReason = approve ? null : reason;
+
+            NotificationWriter.Add(context, NotificationType.TournamentUpdate,
+                approve
+                    ? Msg.GetDefault(MessageKeys.Tournament.NotifStadiumApproved, stadium.StadiumName, t.Name)
+                    : Msg.GetDefault(MessageKeys.Tournament.NotifStadiumRejected, stadium.StadiumName, t.Name, reason ?? string.Empty).TrimEnd(),
+                null, stadium.StadiumId, new[] { t.CreatedByPlayerId });
+
+            context.SaveChanges();
+            transaction.Commit();
+            return OperationResult<bool>.Ok(true,
+                Msg.Get(approve ? MessageKeys.Tournament.StadiumApproved : MessageKeys.Tournament.StadiumRejected));
+        }
+
+        private const int MaxRejectReason = 200;
+
+        private static OperationResult<bool>? StadiumBlock(Tournament t) => t.StadiumApproval switch
+        {
+            StadiumApproval.Pending => OperationResult<bool>.BadRequest(ErrorCodes.Tournament.StadiumApprovalPending),
+            StadiumApproval.Rejected => OperationResult<bool>.BadRequest(ErrorCodes.Tournament.StadiumRejected),
+            _ => null,
+        };
 
         public OperationResult<bool> RegisterTeam(int me, int tournamentId, int teamId)
         {
@@ -237,17 +377,76 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return OperationResult<bool>.Forbidden(ErrorCodes.Tournament.RegisterNotTeamMember);
             if (t.Status != TournamentStatus.Registration)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.RegistrationClosed);
+            if (StadiumBlock(t) is { } blocked) return blocked;
 
-            var registered = context.TournamentTeams.Where(x => x.TournamentId == tournamentId).Select(x => x.TeamId).ToList();
-            if (registered.Contains(teamId))
+            var registered = context.TournamentTeams.Where(x => x.TournamentId == tournamentId)
+                .Select(x => new { x.TeamId, x.IsApproved }).ToList();
+            if (registered.Any(r => r.TeamId == teamId))
                 return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.TeamAlreadyRegistered);
-            if (registered.Count >= t.MaxTeams)
+            if (registered.Count(r => r.IsApproved) >= t.MaxTeams)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.Full);
 
-            context.TournamentTeams.Add(new TournamentTeam { TournamentId = tournamentId, TeamId = teamId, JoinedAt = DateTime.Now });
+            // Düzenleyenin kendi takımı doğrudan kabul edilir; diğerleri organizatör onayına düşer
+            var autoApprove = t.CreatedByPlayerId == me;
+            context.TournamentTeams.Add(new TournamentTeam
+            {
+                TournamentId = tournamentId,
+                TeamId = teamId,
+                JoinedAt = TurkeyClock.Now,
+                IsApproved = autoApprove,
+            });
+
+            if (!autoApprove)
+            {
+                var teamName = context.Teams.AsNoTracking().Where(x => x.TeamId == teamId).Select(x => x.TeamName).FirstOrDefault();
+                NotificationWriter.Add(context, NotificationType.TournamentUpdate,
+                    Msg.GetDefault(MessageKeys.Tournament.NotifTeamRequest, teamName, t.Name),
+                    null, null, new[] { t.CreatedByPlayerId });
+            }
+
             context.SaveChanges();
             transaction.Commit();
-            return OperationResult<bool>.Ok(true, Msg.Get(MessageKeys.Tournament.TeamRegistered));
+            return OperationResult<bool>.Ok(true,
+                Msg.Get(autoApprove ? MessageKeys.Tournament.TeamRegistered : MessageKeys.Tournament.TeamRequestSent));
+        }
+
+        public OperationResult<bool> RespondTeam(int me, bool isAdmin, int tournamentId, int teamId, bool approve)
+        {
+            using var context = new MatcBuddyContext();
+            using var transaction = context.Database.BeginTransaction();
+
+            var t = LockTournament(context, tournamentId);
+            if (t == null) return OperationResult<bool>.NotFound(TournamentNotFound);
+            if (!CanManage(t, me, isAdmin))
+                return OperationResult<bool>.Forbidden(ErrorCodes.Tournament.TeamRespondForbidden);
+            if (t.Status != TournamentStatus.Registration)
+                return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.RegistrationClosed);
+
+            var row = context.TournamentTeams.FirstOrDefault(x => x.TournamentId == tournamentId && x.TeamId == teamId);
+            if (row == null) return OperationResult<bool>.NotFound(ErrorCodes.Tournament.TeamNotRegistered);
+            if (row.IsApproved) return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.TeamNotPending);
+
+            if (approve)
+            {
+                if (StadiumBlock(t) is { } blocked) return blocked;
+                var approved = context.TournamentTeams.Count(x => x.TournamentId == tournamentId && x.IsApproved);
+                if (approved >= t.MaxTeams) return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.Full);
+                row.IsApproved = true;
+            }
+            else
+            {
+                context.TournamentTeams.Remove(row);
+            }
+
+            var teamName = context.Teams.AsNoTracking().Where(x => x.TeamId == teamId).Select(x => x.TeamName).FirstOrDefault();
+            NotificationWriter.Add(context, NotificationType.TournamentUpdate,
+                Msg.GetDefault(approve ? MessageKeys.Tournament.NotifTeamApproved : MessageKeys.Tournament.NotifTeamRejected, teamName, t.Name),
+                null, null, MembersOf(context, new[] { teamId }));
+
+            context.SaveChanges();
+            transaction.Commit();
+            return OperationResult<bool>.Ok(true,
+                Msg.Get(approve ? MessageKeys.Tournament.TeamApproved : MessageKeys.Tournament.TeamRejected));
         }
 
         public OperationResult<bool> WithdrawTeam(int me, bool isAdmin, int tournamentId, int teamId)
@@ -281,12 +480,14 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return OperationResult<bool>.Forbidden(ErrorCodes.Tournament.StartForbidden);
             if (t.Status != TournamentStatus.Registration)
                 return OperationResult<bool>.BadRequest(ErrorCodes.Tournament.AlreadyStarted);
+            if (StadiumBlock(t) is { } blocked) return blocked;
 
-            var teamIds = context.TournamentTeams
+            var rows = context.TournamentTeams
                 .Where(x => x.TournamentId == tournamentId)
                 .OrderBy(x => x.JoinedAt).ThenBy(x => x.TournamentTeamId)
-                .Select(x => x.TeamId)
                 .ToList();
+            var teamIds = rows.Where(x => x.IsApproved).Select(x => x.TeamId).ToList();
+            var leftPending = rows.Where(x => !x.IsApproved).ToList();
 
             List<TournamentFixture> fixtures;
             if (t.Format == TournamentFormat.League)
@@ -306,6 +507,21 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             foreach (var f in fixtures) f.TournamentId = tournamentId;
             context.TournamentFixtures.AddRange(fixtures);
             t.Status = TournamentStatus.Ongoing;
+
+            // Başlarken hâlâ onay bekleyen kayıt istekleri düşer; o takımlara haber verilir
+            if (leftPending.Count > 0)
+            {
+                var pendingIds = leftPending.Select(x => x.TeamId).ToList();
+                var pendingNames = context.Teams.AsNoTracking().Where(x => pendingIds.Contains(x.TeamId))
+                    .ToDictionary(x => x.TeamId, x => x.TeamName);
+                foreach (var row in leftPending)
+                {
+                    NotificationWriter.Add(context, NotificationType.TournamentUpdate,
+                        Msg.GetDefault(MessageKeys.Tournament.NotifTeamRejected, pendingNames.GetValueOrDefault(row.TeamId), t.Name),
+                        null, null, MembersOf(context, new[] { row.TeamId }));
+                }
+                context.TournamentTeams.RemoveRange(leftPending);
+            }
 
             NotificationWriter.Add(context, NotificationType.TournamentUpdate,
                 Msg.GetDefault(MessageKeys.Tournament.NotifStarted, t.Name, t.StartDate),
@@ -373,7 +589,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             }
             else if (fixtures.All(f => f.Status == FixtureStatus.Played))
             {
-                var registered = context.TournamentTeams.Where(x => x.TournamentId == t.TournamentId).Select(x => x.TeamId).ToList();
+                var registered = context.TournamentTeams.Where(x => x.TournamentId == t.TournamentId && x.IsApproved).Select(x => x.TeamId).ToList();
                 var names = context.Teams.AsNoTracking().Where(x => registered.Contains(x.TeamId))
                     .Select(x => new TeamRefDto { TeamId = x.TeamId, TeamName = x.TeamName }).ToList();
                 champion = TournamentScheduler.Standings(names, fixtures).FirstOrDefault()?.Team.TeamId;
@@ -395,7 +611,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                         teamId: championId, value: t.TournamentId);
                 }
 
-                var allTeams = context.TournamentTeams.Where(x => x.TournamentId == t.TournamentId).Select(x => x.TeamId).ToList();
+                var allTeams = context.TournamentTeams.Where(x => x.TournamentId == t.TournamentId && x.IsApproved).Select(x => x.TeamId).ToList();
                 var championName = context.Teams.AsNoTracking().Where(x => x.TeamId == championId).Select(x => x.TeamName).FirstOrDefault();
                 NotificationWriter.Add(context, NotificationType.TournamentUpdate,
                     Msg.GetDefault(MessageKeys.Tournament.NotifFinished, t.Name, championName),

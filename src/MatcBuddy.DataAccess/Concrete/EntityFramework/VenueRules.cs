@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Entities.DTOs;
+using MatcBuddy.Core.Utilities;
+using MatcBuddy.Entities.DTOs;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,7 +25,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         /// <summary>Oyunculara listelenen tesislerin id'leri (IsListed, aktif işletme, foto, aktif saha, konum ve adres).</summary>
         public static HashSet<int> VisibleStadiumIds(MatcBuddyContext context, IEnumerable<int>? onlyIds = null)
         {
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var query = from s in context.Stadiums.AsNoTracking()
                         join o in context.Players.AsNoTracking() on s.OwnerPlayerId equals o.PlayerId
                         where s.IsListed
@@ -111,8 +112,8 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public static List<BusyMatch> BusyMatches(MatcBuddyContext context, ICollection<int> pitchIds, DateTime from, DateTime to,
             int? exceptMatchId = null, int? exceptSeriesId = null, bool includeSeries = true)
         {
-            // En uzun maç 120 dk: başlangıcı from - 2 saatten sonra olanlar yeterli
-            var lower = from.AddHours(-2);
+            // En uzun maç kadar geriye bakmak yeterli (venue.allowedDurations parametresinden)
+            var lower = from.AddMinutes(-VenuePricing.MaxDurationMinutes);
             var busy = context.Matchs.AsNoTracking()
                 .Where(m => m.PitchId != null && pitchIds.Contains(m.PitchId.Value)
                             && (m.IsActive == MatchStatus.Pending || m.IsActive == MatchStatus.Approved)
@@ -181,7 +182,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 return AppError.Bad(ErrorCodes.Venue.InvalidStartMinute, step);
             if (!VenuePricing.AllowedDurations.Contains(durationMinutes))
                 return AppError.Bad(ErrorCodes.Venue.InvalidDuration, Msg.JoinOr(VenuePricing.AllowedDurations));
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             if (start <= now)
                 return AppError.Bad(ErrorCodes.Venue.PastSlot);
             // Tesis ayarları (VenueSettings; boşsa booking.* parametreleri)
@@ -337,14 +338,17 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                         Location = stadium.Location,
                     };
                 }
-                else if (matchStadium is { IsExternal: true })
+                else if (matchStadium != null && (matchStadium.IsExternal || !m.PitchId.HasValue))
                 {
-                    // Harici saha: tesis sayfası yok, oyuncu telefonla ayarladı (docs/external-venues-api.md)
+                    // Harici saha: tesis sayfası yok, oyuncu telefonla ayarladı (docs/external-venues-api.md).
+                    // Saha sonradan gerçek bir tesise bağlandıysa (LinkExternal) maç yine platform dışı ayarlanmış sayılır;
+                    // saha bilgisi tesisten gelir, IsLinked = true.
                     dto.Venue = new MatchVenueDto
                     {
                         StadiumId = matchStadium.StadiumId,
                         Name = matchStadium.StadiumName,
                         IsExternal = true,
+                        IsLinked = !matchStadium.IsExternal,
                         Address = matchStadium.Address,
                         City = matchStadium.City,
                         District = matchStadium.District,
@@ -378,7 +382,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var other = ownerId == a ? b : a;
             if (other == ownerId) return false;
 
-            var since = DateTime.Now.AddDays(-30);
+            var since = TurkeyClock.Now.AddDays(-30);
             var matchIds = (from m in context.Matchs.AsNoTracking()
                             join s in context.Stadiums.AsNoTracking() on m.StadiumId equals s.StadiumId
                             where s.OwnerPlayerId == ownerId

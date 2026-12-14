@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 or NotificationType.WaitlistPromoted
                 or NotificationType.TournamentUpdate
                 or NotificationType.ReservationRequest
+                or NotificationType.TournamentStadiumRequest
                 or NotificationType.VenueReview => s => s.NotifyMatchUpdates,
             _ => null,
         };
@@ -67,7 +69,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             var ids = FilterRecipients(context, type, playerIds);
             if (ids.Count == 0) return null;
 
-            var now = DateTime.Now;
+            var now = TurkeyClock.Now;
             var notification = new Notification
             {
                 Text = text,

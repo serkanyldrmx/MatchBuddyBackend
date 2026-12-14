@@ -12,6 +12,9 @@ namespace MatcBuddy.DataAccess.Concrete
     {
         // Sistem parametreleri (docs/platform-api.md): venue.allowedDurations, venue.bookingMinPlayersPerSide, venue.extraPlayersAllowed
         public static IReadOnlyList<int> AllowedDurations => P.Ints(ParameterKeys.Venue.AllowedDurations);
+
+        /// <summary>Çakışma aramasında geriye bakılacak süre: izin verilen en uzun maç (en az 120 dk; parametre büyütülürse çift rezervasyon olmasın).</summary>
+        public static int MaxDurationMinutes => Math.Max(120, AllowedDurations.Count > 0 ? AllowedDurations.Max() : 0);
         public static int MinPlayersPerSide => P.Int(ParameterKeys.Venue.BookingMinPlayersPerSide); // userCount en az 2 × bu
         public static int ExtraPlayers => P.Int(ParameterKeys.Venue.ExtraPlayersAllowed);           // userCount en çok PlayersPerSide * 2 + bu
 

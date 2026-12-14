@@ -46,6 +46,10 @@ namespace MatcBuddy.DataAccess.Configuration
                 .IsRequired();
 
             builder
+                .Property(b => b.City)
+                .HasMaxLength(60);
+
+            builder
                 .Property(b => b.Size)
                 .IsRequired();
 

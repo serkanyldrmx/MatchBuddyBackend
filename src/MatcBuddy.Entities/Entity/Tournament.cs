@@ -14,6 +14,9 @@ namespace MatcBuddy.Entities.Entity
         public int MaxTeams { get; set; }
         public int? StadiumId { get; set; }
         public Stadium? Stadium { get; set; }
+        /// <summary>Halısaha sahibinin onayı (StadiumApproval). Sahibi olmayan / harici sahada NotRequired.</summary>
+        public byte StadiumApproval { get; set; }
+        public string? StadiumRejectReason { get; set; }
         public int CreatedByPlayerId { get; set; }
         public Player CreatedByPlayer { get; set; }
         public int? WinnerTeamId { get; set; }
@@ -33,6 +36,8 @@ namespace MatcBuddy.Entities.Entity
         public int TeamId { get; set; }
         public Team Team { get; set; }
         public DateTime JoinedAt { get; set; }
+        /// <summary>Organizatör onayı. false = kayıt isteği bekliyor (kontenjana / fikstüre sayılmaz).</summary>
+        public bool IsApproved { get; set; } = true;
     }
 
     /// <summary>Fikstür satırı. Round 1'den, Position 0'dan başlar.</summary>
@@ -66,6 +71,17 @@ namespace MatcBuddy.Entities.Entity
         public const byte Registration = 0;
         public const byte Ongoing = 1;
         public const byte Finished = 2;
+    }
+
+    public static class StadiumApproval
+    {
+        public const byte NotRequired = 0;
+        public const byte Pending = 1;
+        public const byte Approved = 2;
+        public const byte Rejected = 3;
+
+        /// <summary>Kayıt açılabilir / turnuva başlatılabilir mi.</summary>
+        public static bool IsCleared(byte value) => value == NotRequired || value == Approved;
     }
 
     public static class FixtureStatus

@@ -12,6 +12,8 @@ namespace MatcBuddy.Entities.Entity
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public string? Address { get; set; }
+        /// <summary>İl (ana sayfa varsayılan filtresi). Serbest metin, Stadium.City ile aynı biçim.</summary>
+        public string? City { get; set; }
         public int Size { get; set; }
         public int Weight { get; set; }
         public int Age { get; set; }

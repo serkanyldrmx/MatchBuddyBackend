@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Api.Security;
 using MatcBuddy.Api.Services;
 using MatcBuddy.Business.Abstract;
@@ -70,7 +71,7 @@ namespace MatcBuddy.Api.Controllers
             {
                 GroupId = groupMessageModel.GroupId,
                 MatchMessage = groupMessageModel.MatchMessage?.Trim() ?? string.Empty,
-                SendingDate = DateTime.Now,
+                SendingDate = TurkeyClock.Now,
                 SendPlayerId = User.GetPlayerId(), // Gönderen her zaman token sahibidir
                 Status = groupMessageModel.Status,
                 MediaId = groupMessageModel.MediaId,

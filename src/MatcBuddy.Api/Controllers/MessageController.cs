@@ -1,4 +1,5 @@
-﻿using MatcBuddy.Api.Model;
+﻿using MatcBuddy.Core.Utilities;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Api.Security;
 using MatcBuddy.Api.Services;
 using MatcBuddy.Business.Abstract;
@@ -103,7 +104,7 @@ namespace MatcBuddy.Api.Controllers
                 RecipientPlayerId = mesageModel.RecipientPlayerId,
                 MatchMessage = mesageModel.MatchMessage?.Trim() ?? string.Empty,
                 // Sunucu saati: istemci saati yanlış olsa da sıralama ve okunmamış sayısı doğru kalsın
-                SendingDate = DateTime.Now,
+                SendingDate = TurkeyClock.Now,
                 Status = mesageModel.Status,
                 MediaId = mesageModel.MediaId,
                 ImageUrl = imageUrl,

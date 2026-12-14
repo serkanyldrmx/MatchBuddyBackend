@@ -16,8 +16,7 @@ namespace MatcBuddy.Core.Localization
             public const string NotifApproved = "NOTIF_RESERVATION_APPROVED";                     // {0} maç, {1} tarih, {2} tesis
             public const string NotifRejected = "NOTIF_RESERVATION_REJECTED";                     // {0} maç, {1} tarih, {2} tesis
             public const string NotifRejectedWithReason = "NOTIF_RESERVATION_REJECTED_WITH_REASON"; // + {3} sebep
-            public const string NotifTeamSquadAdded = "NOTIF_RESERVATION_TEAM_SQUAD_ADDED";       // {0} ekleyen, {1} maç
-            public const string NotifTeamSquadWaitlisted = "NOTIF_RESERVATION_TEAM_SQUAD_WAITLISTED"; // {0} ekleyen, {1} maç
+            public const string NotifTeamSquadAdded = "NOTIF_RESERVATION_TEAM_SQUAD_ADDED";       // {0} davet eden, {1} maç
             public const string NotifOpponentJoined = "NOTIF_RESERVATION_OPPONENT_JOINED";        // {0} takım, {1} maç
             public const string NotifVenueReview = "NOTIF_RESERVATION_VENUE_REVIEW";              // {0} oyuncu, {1} tesis, {2} puan
             public const string NotifCancelledByVenue = "NOTIF_RESERVATION_CANCELLED_BY_VENUE";   // {0} maç, {1} tarih, {2} tesis, {3} sebep

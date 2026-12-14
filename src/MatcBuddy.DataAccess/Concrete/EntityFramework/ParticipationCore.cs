@@ -1,3 +1,4 @@
+using MatcBuddy.Core.Utilities;
 using MatcBuddy.Core.Utilities.Results;
 using MatcBuddy.Entities.Entity;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
         public static int SideCapacity(Match match) => (match.UserCount + 1) / 2;
 
         public static bool IsPast(Match match) =>
-            match.MatchDate.HasValue && match.MatchDate.Value < DateTime.Now;
+            match.MatchDate.HasValue && match.MatchDate.Value < TurkeyClock.Now;
 
         // Maç satırını transaction boyunca kilitler: aynı maça eşzamanlı katılım/ayrılma
         // işlemleri sırayla çalışır, kapasite aşılmaz.
@@ -137,7 +138,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
                 TeamId = teamId,
                 TargetPlayerId = targetPlayerId,
                 Value = value,
-                CreatedAt = DateTime.Now,
+                CreatedAt = TurkeyClock.Now,
             });
         }
 
@@ -249,7 +250,7 @@ namespace MatcBuddy.DataAccess.Concrete.EntityFramework
             mine.Side = side;
             mine.Slot = slot;
             mine.Confirmed = false;
-            mine.JoinedAt = DateTime.Now;
+            mine.JoinedAt = TurkeyClock.Now;
             mine.ReminderSentAt = null;
             mine.Goals = 0;
             mine.Assists = 0;

@@ -44,6 +44,8 @@ namespace MatcBuddy.DataAccess.Abstract
 
         // Maçı ilişkili kayıtlarıyla siler (bildirimler dahil; yorum/kadro/davet/aktivite FK cascade)
         bool DeleteMatch(int matchId, int? actorPlayerId = null);
+        /// <summary>Anlaşmalı (işletmesi olan) tesiste oynanmış, reddedilmemiş geçmiş maç mı: silinemez.</summary>
+        bool IsPlayedVenueMatch(int matchId);
 
         // 24 saat içinde başlayacak maçlar için hatırlatma gönderir; gönderilen oyuncu sayısını döner
         int SendDueReminders();

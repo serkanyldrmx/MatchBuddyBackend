@@ -1,4 +1,4 @@
-﻿using MatcBuddy.Api.Model;
+using MatcBuddy.Api.Model;
 using MatcBuddy.Api.Security;
 using MatcBuddy.Business.Abstract;
 using MatcBuddy.Core.Utilities.Results;
@@ -93,7 +93,7 @@ namespace MatcBuddy.Api.Controllers
         [HttpPost("ShareLink")]
         public IActionResult ShareLink(MatchIdModel model, [FromServices] MatcBuddy.Api.Services.ShareService share)
         {
-            var result = share.GetOrCreate(model.MatchId);
+            var result = share.GetOrCreate(User.GetPlayerId(), User.IsAdmin(), model.MatchId);
             return result.Success ? Ok(result.Data) : this.ToHttp(result);
         }
 
@@ -155,22 +155,26 @@ namespace MatcBuddy.Api.Controllers
             if (!permission.Success) return FromOperation(permission);
 
             // Yorumlar, kadro, davetler, aktiviteler (FK cascade) ve maça ait bildirimler de silinir
-            var result = _participationService.DeleteMatch(matchModel.MatchId, User.GetPlayerId());
+            var result = _participationService.DeleteMatch(matchModel.MatchId, User.GetPlayerId(), User.IsAdmin());
             if (result.Success)
             {
                 return Ok(result);
             }
-            return this.ToHttp(result, StatusCodes.Status404NotFound);
+            return this.ToHttp(result, result.Code == ErrorCodes.Match.PlayedVenueMatchLocked
+                ? StatusCodes.Status400BadRequest : StatusCodes.Status404NotFound);
         }
 
         //Tek bir maçı getirmek için
+        // Ham Match varlığı (ShareCode dahil) döner: yalnızca yönetim paneli için
         [HttpGet("GetMatchById")]
+        [Authorize(Roles = Roles.Admin)]
         public Match GetMatchById([FromQuery] int matchId)
         {
             return _matchService.GetById(matchId).Data;
         }
 
         [HttpGet("GetMatchList")]
+        [Authorize(Roles = Roles.Admin)]
         public List<Match> GetMatchList()
         {
             return _matchService.GetAll().Data;
@@ -203,6 +207,10 @@ namespace MatcBuddy.Api.Controllers
         [HttpPost("SaveMatchTeam")]
         public IActionResult SaveMatchTeam(MatchTeamModel matchTeamModel)
         {
+            // Maça takım eklemek maçı yönetme yetkisi ister (yoksa herkes her maça takım bağlayıp üyelerine bildirim yağdırabiliyordu)
+            var permission = _participationService.CheckCanManage(matchTeamModel.MatchId, User.GetPlayerId(), User.IsAdmin());
+            if (!permission.Success) return FromOperation(permission);
+
             var existingTeamIds = _matchService.GetMatchTeam(matchTeamModel.MatchId).Data
                 .Select(t => t.TeamId).Distinct().ToList();
             if (existingTeamIds.Contains(matchTeamModel.TeamId))

@@ -36,6 +36,14 @@ namespace MatcBuddy.Core.Errors
             public const string ByeHasNoDate = "TOURNAMENT_BYE_HAS_NO_DATE";
             public const string DeleteForbidden = "TOURNAMENT_DELETE_FORBIDDEN";
             public const string DeleteOnlyRegistration = "TOURNAMENT_DELETE_ONLY_REGISTRATION";
+            public const string StadiumApprovalPending = "TOURNAMENT_STADIUM_APPROVAL_PENDING";
+            public const string StadiumRejected = "TOURNAMENT_STADIUM_REJECTED";
+            public const string NotYourStadium = "TOURNAMENT_NOT_YOUR_STADIUM";
+            public const string StadiumNotPending = "TOURNAMENT_STADIUM_NOT_PENDING";
+            public const string RejectReasonTooLong = "TOURNAMENT_REJECT_REASON_TOO_LONG";      // {0} en fazla karakter
+            public const string TeamRespondForbidden = "TOURNAMENT_TEAM_RESPOND_FORBIDDEN";
+            public const string TeamNotPending = "TOURNAMENT_TEAM_NOT_PENDING";
+            public const string ChangeStadiumForbidden = "TOURNAMENT_CHANGE_STADIUM_FORBIDDEN";
         }
 
         public static partial class Team

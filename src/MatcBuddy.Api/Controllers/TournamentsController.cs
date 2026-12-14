@@ -75,5 +75,24 @@ namespace MatcBuddy.Api.Controllers
         [HttpPost("Delete")]
         public IActionResult Delete(TournamentIdModel model) =>
             this.ToHttp(_tournamentService.Delete(User.GetPlayerId(), User.IsAdmin(), model.TournamentId));
+
+        // Organizatör: bekleyen takım kayıt isteğini onayla / reddet
+        [HttpPost("RespondTeam")]
+        public IActionResult RespondTeam(RespondTournamentTeamModel model) =>
+            this.ToHttp(_tournamentService.RespondTeam(User.GetPlayerId(), User.IsAdmin(), model.TournamentId, model.TeamId, model.Approve));
+
+        // Organizatör: sahayı değiştir / kaldır (reddedilen talepten sonra)
+        [HttpPost("ChangeStadium")]
+        public IActionResult ChangeStadium(ChangeTournamentStadiumModel model) =>
+            this.ToHttp(_tournamentService.ChangeStadium(User.GetPlayerId(), User.IsAdmin(), model.TournamentId, model.StadiumId));
+
+        // Halısaha sahibi: sahalarındaki turnuva talepleri (?approval= 1 bekliyor, 2 onaylı, 3 reddedildi; boş = hepsi)
+        [HttpGet("StadiumRequests")]
+        public ActionResult<List<TournamentStadiumRequestDto>> StadiumRequests([FromQuery] int? approval) =>
+            _tournamentService.StadiumRequests(User.GetPlayerId(), approval);
+
+        [HttpPost("RespondStadium")]
+        public IActionResult RespondStadium(RespondTournamentStadiumModel model) =>
+            this.ToHttp(_tournamentService.RespondStadium(User.GetPlayerId(), model.TournamentId, model.Approve, model.Reason));
     }
 }

@@ -80,6 +80,8 @@ namespace MatcBuddy.Entities.DTOs
         public int StadiumId { get; set; }
         public string? StadiumName { get; set; }
         public string? StadiumAddress { get; set; }
+        /// <summary>Sahanın ili (ana sayfa il filtresi; Venue boş olan eski maçlarda da dolu).</summary>
+        public string? StadiumCity { get; set; }
         public PlayerSummaryDto? CreatedBy { get; set; }
         public List<PlayerSummaryDto> ParticipantsPreview { get; set; } = new();
         public int? HomeScore { get; set; }

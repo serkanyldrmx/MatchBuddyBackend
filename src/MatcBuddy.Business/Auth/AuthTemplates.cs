@@ -31,14 +31,7 @@ namespace MatcBuddy.Business.Auth
 
         public static DateTime ToTurkeyTime(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, TurkeyTime);
 
-        private static TimeZoneInfo TurkeyTime
-        {
-            get
-            {
-                try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul"); }
-                catch (TimeZoneNotFoundException) { return TimeZoneInfo.Local; }
-            }
-        }
+        private static TimeZoneInfo TurkeyTime => MatcBuddy.Core.Utilities.TurkeyClock.Zone;
 
         private static EmailMessage Build(Player p, string to, string subjectKey, string body, string? code,
             string? link, string? linkText, bool ignoreNotice)

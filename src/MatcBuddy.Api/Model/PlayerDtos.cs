@@ -33,6 +33,7 @@ namespace MatcBuddy.Api.Model
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public string? Address { get; set; }
+        public string? City { get; set; }
 
         // Hesap güvenliği / KVKK (docs/auth-api.md)
         public bool EmailConfirmed { get; set; }
@@ -59,6 +60,7 @@ namespace MatcBuddy.Api.Model
             Email = p.Email,
             PhoneNumber = p.PhoneNumber,
             Address = p.Address,
+            City = p.City,
             EmailConfirmed = p.EmailConfirmed,
             PhoneConfirmed = p.PhoneConfirmed,
             HasPassword = p.HasPassword,

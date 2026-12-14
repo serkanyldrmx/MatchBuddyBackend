@@ -1,4 +1,4 @@
-﻿using MatcBuddy.Core.Entities;
+using MatcBuddy.Core.Entities;
 
 namespace MatcBuddy.Entities.Entity
 {
@@ -41,7 +41,7 @@ namespace MatcBuddy.Entities.Entity
         // Haftalık sabit maç serisi (MatchSeries); null = tek seferlik
         public int? SeriesId { get; set; }
         // Oluşturulma zamanı (DB varsayılanı GETDATE())
-        public DateTime CreatedAt { get; set; }
+        public DateTime CreatedAt { get; set; } = MatcBuddy.Core.Utilities.TurkeyClock.Now;
         // Paylaşılabilir davet linki kodu (/m/{kod}); ilk paylaşımda oluşur (docs/engagement-api.md)
         public string? ShareCode { get; set; }
         // Görünürlük (MatchVisibility): 0 herkese açık, 1 sadece davet / link. Kapalı maçlar başkalarının akışında görünmez.
